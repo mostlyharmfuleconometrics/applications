@@ -1,0 +1,15 @@
+.lake/
+build/
+*.olean
+*.ilean
+*.c
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+/.env
+/.venv
+__pycache__/
+

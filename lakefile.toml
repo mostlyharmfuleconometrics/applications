@@ -1,0 +1,19 @@
+name = "applications"
+version = "0.1.0"
+keywords = ["math", "econometrics", "applications"]
+defaultTargets = ["applications"]
+
+[leanOptions]
+pp.unicode.fun = true
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "hansenEconometrics"
+git = "https://github.com/mostlyharmfuleconometrics/lean-hansen-econometrics.git"
+rev = "main"
+
+[[lean_lib]]
+name = "applications"
+
