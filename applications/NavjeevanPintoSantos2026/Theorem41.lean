@@ -120,7 +120,28 @@ theorem theorem41_if
     (ell : Ys × Ts × X → ℝ)
     (hclosure : InTauClosure μ P ev po PZX Qcal Sadm ell) :
     Identified μ P (obs ev po) PZX Qcal ell := by
-  sorry
+  intro Q₁ h₁ Q₂ h₂
+  let data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)) :=
+    [((1 : ℝ), (1 : Ys × Ts × X → ℝ), Q₁),
+      ((-1 : ℝ), (1 : Ys × Ts × X → ℝ), Q₂)]
+  have hadm : AdmissibleData μ P (obs ev po) PZX Qcal Sadm data := by
+    intro p hp
+    simp only [data, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact ⟨h₁, hone Q₁ h₁⟩
+    · exact ⟨h₂, hone Q₂ h₂⟩
+  have hkill : ∀ f ∈ Rrange ev po PZX P, pairingSum data f = 0 := by
+    rintro f ⟨kappa, hkappa, rfl⟩
+    have hQ₁ := lemma42 hev hpo hdom kappa hkappa (Yop ev po PZX kappa)
+      (Filter.Eventually.of_forall fun _ => rfl) h₁
+    have hQ₂ := lemma42 hev hpo hdom kappa hkappa (Yop ev po PZX kappa)
+      (Filter.Eventually.of_forall fun _ => rfl) h₂
+    simp only [data, pairingSum, pairingTerm, List.map_cons, List.map_nil, List.sum_cons,
+      List.sum_nil, Pi.one_apply, mul_one, one_mul, neg_one_mul, add_zero]
+    exact sub_eq_zero.mpr (hQ₁.2.trans hQ₂.2.symm)
+  have hell := hclosure data hadm hkill
+  apply sub_eq_zero.mp
+  simpa [data, pairingSum, pairingTerm, lam, sub_eq_add_neg] using hell
 
 /-- **Equation (54)** (p. 1120): a functional in `ℬ` annihilates `R` exactly when its
 conditional charge vanishes.
@@ -137,7 +158,49 @@ theorem chargeVanishes_of_annihilates_Rrange
     (hdata : AdmissibleData μ P (obs ev po) PZX Qcal Sadm data)
     (hkill : ∀ f ∈ Rrange ev po PZX P, pairingSum data f = 0) :
     ChargeVanishes P (obs ev po) data := by
-  sorry
+  intro g hg
+  have hterm : ∀ p ∈ data,
+      (∫ s, Yop ev po PZX g (wproj s) * p.2.1 (wproj s) ∂p.2.2) =
+        ∫ s, g (obs ev po s) * p.2.1 (wproj s) ∂p.2.2 := by
+    intro p hp
+    obtain ⟨hQ, hs⟩ := hdata p hp
+    obtain ⟨hsmeas, C, hC⟩ := hSadm p.2.2 p.2.1 hs
+    letI : IsProbabilityMeasure p.2.2 := hQ.isProb
+    have hgQ : Integrable (fun s => g (obs ev po s)) p.2.2 :=
+      integrable_comp_obs hev hpo hQ g hg
+    have hsm : StronglyMeasurable[MeasurableSpace.comap wproj inferInstance]
+        (fun s : Unobs Ys Ts Z X => p.2.1 (wproj s)) :=
+      (hsmeas.comp (measurable_iff_comap_le.mpr le_rfl)).stronglyMeasurable
+    have hprod : Integrable
+        (fun s => g (obs ev po s) * p.2.1 (wproj s)) p.2.2 :=
+      hgQ.mul_bdd (hsm.mono measurable_wproj.comap_le).aestronglyMeasurable
+        (Filter.Eventually.of_forall fun s => by
+          simpa only [Real.norm_eq_abs] using hC (wproj s))
+    have hpull := condExp_mul_of_stronglyMeasurable_right (μ := p.2.2)
+      (m := MeasurableSpace.comap wproj inferInstance) hsm hprod hgQ
+    have hcond := condExp_obs_eq_Yop hev hpo hQ g hg
+    calc
+      (∫ s, Yop ev po PZX g (wproj s) * p.2.1 (wproj s) ∂p.2.2) =
+          ∫ s, p.2.2[fun a => g (obs ev po a) |
+            MeasurableSpace.comap wproj inferInstance] s * p.2.1 (wproj s) ∂p.2.2 := by
+        apply integral_congr_ae
+        filter_upwards [hcond] with s hs'
+        rw [hs']
+      _ = ∫ s, p.2.2[fun a => g (obs ev po a) * p.2.1 (wproj a) |
+            MeasurableSpace.comap wproj inferInstance] s ∂p.2.2 :=
+        integral_congr_ae hpull.symm
+      _ = ∫ s, g (obs ev po s) * p.2.1 (wproj s) ∂p.2.2 :=
+        integral_condExp measurable_wproj.comap_le
+  calc
+    (data.map fun p => p.1 * ∫ s, g (obs ev po s) * p.2.1 (wproj s) ∂p.2.2).sum =
+        (data.map fun p => p.1 *
+          ∫ s, Yop ev po PZX g (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum := by
+      congr 1
+      apply List.map_congr_left
+      intro p hp
+      rw [hterm p hp]
+    _ = pairingSum data (Yop ev po PZX g) := rfl
+    _ = 0 := hkill (Yop ev po PZX g) ⟨g, hg, rfl⟩
 
 /-- **Theorem 4.1, necessity** (p. 1108): if `λ_{Q₀}` is identified, then `ℓ` lies in the
 `τ`-closure of `R`.
