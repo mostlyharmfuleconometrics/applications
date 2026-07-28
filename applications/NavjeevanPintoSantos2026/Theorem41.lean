@@ -1,5 +1,6 @@
 import applications.NavjeevanPintoSantos2026.Lemma42
 import applications.NavjeevanPintoSantos2026.Separation
+import applications.NavjeevanPintoSantos2026.Perturbation
 
 /-!
 # Theorem 4.1 — the main identification result
@@ -120,6 +121,64 @@ theorem theorem41_if
     (hclosure : InTauClosure μ P ev po PZX Qcal Sadm ell) :
     Identified μ P (obs ev po) PZX Qcal ell := by
   sorry
+
+/-- **Equation (54)** (p. 1120): a functional in `ℬ` annihilates `R` exactly when its
+conditional charge vanishes.
+
+This is where Corollary A.1 enters the necessity direction. Pairing `Y(κ)` against `s_j`
+under `Q_j` equals pairing `κ ∘ obs` against `s_j`, because `Y(κ)` *is* the conditional
+expectation of `κ ∘ obs` given `(Y*, T*, X)` and `s_j` is a function of those variables. -/
+theorem chargeVanishes_of_annihilates_Rrange
+    (hev : Measurable fun p : Ts × Z => ev p.1 p.2)
+    (hpo : Measurable fun p : Ys × T => po p.1 p.2)
+    {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
+    (hSadm : ∀ Q s, Sadm Q s → Measurable s ∧ ∃ C, ∀ w, |s w| ≤ C)
+    {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
+    (hdata : AdmissibleData μ P (obs ev po) PZX Qcal Sadm data)
+    (hkill : ∀ f ∈ Rrange ev po PZX P, pairingSum data f = 0) :
+    ChargeVanishes P (obs ev po) data := by
+  sorry
+
+/-- **Theorem 4.1, necessity** (p. 1108): if `λ_{Q₀}` is identified, then `ℓ` lies in the
+`τ`-closure of `R`.
+
+The paper argues by contradiction: a functional `B₀ ∈ ℬ` annihilating `R` with `B₀(ℓ) ≠ 0`
+feeds Lemma A.3, producing `Q̄, Q^a ∈ Θ₀` with `λ_{Q̄} = λ_{Q^a} + η B₀(ℓ) ≠ λ_{Q^a}`. In the
+annihilator formulation the Hahn–Banach step that produced `B₀` is unnecessary — the
+functional is handed to us — so the argument is exactly the Lemma A.3 application. -/
+theorem theorem41_only_if
+    (hev : Measurable fun p : Ts × Z => ev p.1 p.2)
+    (hpo : Measurable fun p : Ys × T => po p.1 p.2)
+    {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
+    (hSadm : ∀ Q s, Sadm Q s → Measurable s ∧ ∃ C, ∀ w, |s w| ≤ C)
+    (ell : Ys × Ts × X → ℝ)
+    (hid : Identified μ P (obs ev po) PZX Qcal ell) :
+    InTauClosure μ P ev po PZX Qcal Sadm ell := by
+  intro data hdata hkill
+  obtain ⟨Qa, hQa, Qpert, hQpert, η, hη, heq⟩ :=
+    exists_perturbation_mem_theta0 (Sadm := Sadm) data hdata
+      (chargeVanishes_of_annihilates_Rrange hev hpo hSadm hdata hkill) ell
+  have hlam : lam ell Qpert = lam ell Qa := hid Qpert hQpert Qa hQa
+  have : η * (data.map fun p => p.1 * ∫ s, ell (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum = 0 := by
+    rw [hlam] at heq; linarith
+  have hsum := (mul_eq_zero.mp this).resolve_left (ne_of_gt hη)
+  simpa [pairingSum, pairingTerm] using hsum
+
+/-- **Theorem 4.1** (p. 1108): `λ_{Q₀}` is identified if and only if `ℓ` belongs to the
+`τ`-closure of `R`. -/
+theorem theorem41
+    (hev : Measurable fun p : Ts × Z => ev p.1 p.2)
+    (hpo : Measurable fun p : Ys × T => po p.1 p.2)
+    {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
+    (hone : ∀ Q ∈ Theta0 μ P (obs ev po) PZX Qcal, Sadm Q 1)
+    (hSadm : ∀ Q s, Sadm Q s → Measurable s ∧ ∃ C, ∀ w, |s w| ≤ C)
+    {Qbar : Measure (Unobs Ys Ts Z X)}
+    (hdom : ∀ Q ∈ Theta0 μ P (obs ev po) PZX Qcal, Q ≪ Qbar)
+    (ell : Ys × Ts × X → ℝ) :
+    Identified μ P (obs ev po) PZX Qcal ell
+      ↔ InTauClosure μ P ev po PZX Qcal Sadm ell :=
+  ⟨fun hid => theorem41_only_if hev hpo hSadm ell hid,
+   fun hcl => theorem41_if hev hpo hone hdom ell hcl⟩
 
 end Theorem41
 
