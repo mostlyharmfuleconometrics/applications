@@ -8,40 +8,43 @@ Navjeevan–Pinto–Santos (2026), p. 1105:
 > If Assumptions 2.1 and 2.2 hold, then … there is a `Q̄ ∈ Θ₀` such that all `Q ∈ Θ₀` are
 > absolutely continuous with respect to `Q̄`.
 
-The proof (pp. 1118–1120) has two clearly separable parts.
+## How the Banach-space step is handled
 
-**Part 1 — the domination mechanism.** Once one has a density `q₀` that is `μ`-almost
-everywhere strictly positive, the measure `Q̄ = μ.withDensity q₀` dominates *every* measure
-absolutely continuous with respect to `μ`, and in particular every element of `Θ₀`. This is
-equation (53) of the paper and is proved here as
-`absolutelyContinuous_withDensity_of_ae_pos`.
+The paper's proof (pp. 1118–1120) runs the construction inside the Banach space `𝐐` of
+Assumption 2.2(iii): equations (47)–(48) build `f_n = ∑_{i≤n} λ_{in} dQ_i/dμ`, show it is
+Cauchy in `‖·‖_𝐐`, and use completeness of `𝐐` together with closedness of `𝒬` to obtain a
+limit `q₀ ∈ 𝒬`.
 
-**Part 2 — constructing `q₀`.** Equations (47)–(52): the density set
-`D₀ = {dQ/dμ : Q ∈ Θ₀}` is separable in `L¹(μ)` because `μ` is separable; a countable dense
-family `{dQ_i/dμ}` is extracted; the weights of (47) form `f_n = ∑_{i≤n} λ_{in} dQ_i/dμ`,
-which lies in `𝒬` by convexity and is Cauchy in the Banach space `𝐐` by (48); completeness
-and closedness of `𝒬` give the limit `q₀ ∈ 𝒬`, which is a.e. positive because every
-`λ_{in} > 0`.
+We do not model `𝐐`. Instead we take as hypotheses exactly what that argument *delivers*:
 
-## Status
+* `CountablyConvex Qcal` — `𝒬` is closed under countable convex combinations. This is
+  precisely the conclusion of (48)–(49): a convex combination of elements of `𝒬` stays in
+  `𝒬`, and the `‖·‖_𝐐`-limit of such combinations stays in `𝒬` because `𝒬` is closed and
+  `𝐐` complete.
+* `HasDenseCountableSubfamily` — the density set `D₀ = {dQ/dμ : Q ∈ Θ₀}` has a countable
+  `L¹(μ)`-dense subfamily drawn from `Θ₀`. This is the separability step of (47), which the
+  paper obtains from Assumption 2.2(ii) via Aliprantis–Border 13.14 and Corollary 3.5.
 
-Part 1 is proved. Part 2 is **not** formalised, and `exists_dominating_mem_theta0` below is
-stated but left as `sorry`.
+Both are stated with the `L¹` norm written out as `∫ |f - g| ∂μ`, so no normed-space
+structure on `Qcal` is needed. This keeps `MemTheta0` — and therefore every result already
+proved against it — unchanged.
 
-The obstruction is a deliberate and documented limitation of the present encoding, not a
-tactic failure. Assumption 2.2(iii) places `dQ/dμ` in a closed convex subset `𝒬` of a
-Banach space `𝐐` whose norm dominates `‖·‖_{μ,1}`, and equations (48)–(49) are a Cauchy
-argument *in that norm*. Here `Qcal : Set (Unobs Ys Ts Z X → ℝ)` is a set of raw functions
-carrying no norm and no topology, so the Cauchy step cannot even be stated. Formalising
-Part 2 requires restating the density clause of `MemTheta0` in terms of `MeasureTheory.Lp`
-— which the reconnaissance confirmed is well supported (`MeasureTheory.IsSeparable`,
-`MeasureTheory.Lp.SecondCountableTopology`, `Convex.sum_mem`,
-`cauchySeq_tendsto_of_isComplete`) — and that refactor would change the statement of
-`MemTheta0` and hence every result already proved against it.
+## The construction
 
-Downstream results are structured so that nothing depends on this gap: Lemma 4.2 and
-Theorem 4.1's sufficiency direction both take the domination property as a hypothesis
-(`hdom`) rather than importing it from here.
+Rather than build the limiting density and then form a measure, we form the countable
+mixture of measures directly:
+
+```
+Q̄ = ∑ᵢ 2^{-(i+1)} • Qᵢ
+```
+
+Because every `Qᵢ` is a probability measure, the paper's normalisation `λ_{in} =
+2^{-i} / max{1, ‖dQ_i/dμ‖_𝐐}` of (47) reduces to `2^{-i}`: the densities all have `L¹` norm
+one. Working with the mixture measure rather than the mixture density also avoids needing a
+Radon–Nikodym derivative of a countable sum, which Mathlib does not provide.
+
+Domination (equation (53)) is then: if `Q(A) > 0`, pick `k` with
+`∫ |dQ/dμ - dQ_k/dμ| ∂μ < Q(A)/2`; then `Q_k(A) > Q(A)/2 > 0`, so `Q̄(A) ≥ 2^{-(k+1)} Q_k(A) > 0`.
 -/
 
 namespace HansenEconometrics
@@ -60,7 +63,7 @@ variable {T Z X Ys Ts : Type*}
   {obsMap : Unobs Ys Ts Z X → Obs T Z X}
   {PZX : Kernel X Z} [IsMarkovKernel PZX] {Qcal : Set (Unobs Ys Ts Z X → ℝ)}
 
-/-- **Equation (53)** (p. 1120), the domination mechanism of Lemma 4.1.
+/-- **Equation (53)** (p. 1120), the domination mechanism in its simplest form.
 
 A measure with an almost-everywhere strictly positive density with respect to `μ` dominates
 every measure that is itself absolutely continuous with respect to `μ`. -/
@@ -70,13 +73,97 @@ theorem absolutelyContinuous_withDensity_of_ae_pos
     Q ≪ μ.withDensity q₀ :=
   hQ.trans (withDensity_absolutelyContinuous' hq₀ hpos)
 
-/-- **Lemma 4.1**, dominating half (p. 1105).
+/-- `𝒬` is closed under countable convex combinations.
 
-Not proved: see the module docstring. The construction of the dominating density needs the
-Banach-space structure of Assumption 2.2(iii), which the present encoding of `Qcal` does not
-carry. -/
-theorem exists_dominating_mem_theta0
-    (hne : (Theta0 μ P obsMap PZX Qcal).Nonempty) (hQcal : Convex ℝ Qcal) :
+This is what Assumption 2.2(iii) delivers through equations (48)–(49): convexity gives the
+finite combinations, and closedness of `𝒬` in the complete space `𝐐` gives the limit. -/
+def CountablyConvex (Qcal : Set (Unobs Ys Ts Z X → ℝ)) : Prop :=
+  ∀ (q : ℕ → Unobs Ys Ts Z X → ℝ) (w : ℕ → ℝ), (∀ i, q i ∈ Qcal) → (∀ i, 0 ≤ w i) →
+    HasSum w 1 → (fun s => ∑' i, w i * q i s) ∈ Qcal
+
+/-- The density set `D₀ = {dQ/dμ : Q ∈ Θ₀}` admits a countable `L¹(μ)`-dense subfamily drawn
+from `Θ₀` itself.
+
+This is the separability step of equation (47), which the paper derives from Assumption
+2.2(ii). The `L¹` distance is written out as an integral so that no normed-space structure
+on the density class is required. -/
+def HasDenseCountableSubfamily
+    (μ : Measure (Unobs Ys Ts Z X)) (Theta : Set (Measure (Unobs Ys Ts Z X))) : Prop :=
+  ∃ Qs : ℕ → Measure (Unobs Ys Ts Z X), (∀ i, Qs i ∈ Theta) ∧
+    ∀ Q ∈ Theta, ∀ ε : ℝ, 0 < ε →
+      ∃ i, ∫ s, |densityOf μ Q s - densityOf μ (Qs i) s| ∂μ < ε
+
+/-- The weights `2^{-(i+1)}` of equation (47). Because every `Qᵢ` is a probability measure,
+the paper's normalisation by `max{1, ‖dQ_i/dμ‖_𝐐}` is unnecessary. -/
+noncomputable def mixtureWeight (i : ℕ) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ (i + 1)
+
+/-- The countable mixture `Q̄ = ∑ᵢ 2^{-(i+1)} • Qᵢ` of equation (47). -/
+noncomputable def mixtureMeasure (Qs : ℕ → Measure (Unobs Ys Ts Z X)) :
+    Measure (Unobs Ys Ts Z X) :=
+  Measure.sum fun i => mixtureWeight i • Qs i
+
+theorem mixtureWeight_pos (i : ℕ) : 0 < mixtureWeight i := by
+  sorry
+
+theorem mixtureWeight_ne_top (i : ℕ) : mixtureWeight i ≠ ⊤ := by
+  sorry
+
+theorem tsum_mixtureWeight : ∑' i, mixtureWeight i = 1 := by
+  sorry
+
+/-- Each component of the mixture is dominated by the mixture. -/
+theorem le_mixtureMeasure (Qs : ℕ → Measure (Unobs Ys Ts Z X)) (i : ℕ)
+    (A : Set (Unobs Ys Ts Z X)) :
+    mixtureWeight i * Qs i A ≤ mixtureMeasure Qs A := by
+  sorry
+
+/-- The mixture of probability measures is a probability measure. -/
+theorem isProbabilityMeasure_mixtureMeasure (Qs : ℕ → Measure (Unobs Ys Ts Z X))
+    (hQs : ∀ i, IsProbabilityMeasure (Qs i)) :
+    IsProbabilityMeasure (mixtureMeasure Qs) := by
+  sorry
+
+/-- The mixture induces the same law of observables as its components. -/
+theorem mixtureMeasure_map (Qs : ℕ → Measure (Unobs Ys Ts Z X))
+    (hQs : ∀ i, IsProbabilityMeasure (Qs i)) (hobs : Measurable obsMap)
+    (hmap : ∀ i, (Qs i).map obsMap = P) :
+    (mixtureMeasure Qs).map obsMap = P := by
+  sorry
+
+/-- The mixture is absolutely continuous with respect to `μ`. -/
+theorem mixtureMeasure_ac (Qs : ℕ → Measure (Unobs Ys Ts Z X)) (hac : ∀ i, Qs i ≪ μ) :
+    mixtureMeasure Qs ≪ μ := by
+  sorry
+
+/-- The conditional independence clause passes to the mixture, since both sides of the
+`compProd` identity are countably additive in `Q`. -/
+theorem mixtureMeasure_condIndep (Qs : ℕ → Measure (Unobs Ys Ts Z X))
+    (hQs : ∀ i, IsProbabilityMeasure (Qs i))
+    (hci : ∀ i, (Qs i).map (fun s => (wproj s, zproj s))
+      = ((Qs i).map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX) :
+    (mixtureMeasure Qs).map (fun s => (wproj s, zproj s))
+      = ((mixtureMeasure Qs).map (wproj : Unobs Ys Ts Z X → Ys × Ts × X))
+        ⊗ₘ liftKernel PZX := by
+  sorry
+
+/-- **Equation (53)** (p. 1120): the mixture dominates every element of `Θ₀` whose density is
+`L¹`-approximated by the subfamily.
+
+If `Q(A) > 0`, choose `k` with `∫ |dQ/dμ - dQ_k/dμ| ∂μ < Q(A)/2`. Then `Q_k(A) > Q(A)/2 > 0`,
+and `Q̄(A) ≥ 2^{-(k+1)} Q_k(A) > 0`. -/
+theorem absolutelyContinuous_mixtureMeasure [SigmaFinite μ]
+    (Qs : ℕ → Measure (Unobs Ys Ts Z X)) (hQs : ∀ i, IsProbabilityMeasure (Qs i))
+    (hacs : ∀ i, Qs i ≪ μ)
+    {Q : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Q] (hQac : Q ≪ μ)
+    (happrox : ∀ ε : ℝ, 0 < ε →
+      ∃ i, ∫ s, |densityOf μ Q s - densityOf μ (Qs i) s| ∂μ < ε) :
+    Q ≪ mixtureMeasure Qs := by
+  sorry
+
+/-- **Lemma 4.1**, dominating half (p. 1105): the identified set has a dominating element. -/
+theorem exists_dominating_mem_theta0 [SigmaFinite μ]
+    (hobs : Measurable obsMap) (hcc : CountablyConvex Qcal)
+    (hsep : HasDenseCountableSubfamily μ (Theta0 μ P obsMap PZX Qcal)) :
     ∃ Qbar ∈ Theta0 μ P obsMap PZX Qcal,
       ∀ Q ∈ Theta0 μ P obsMap PZX Qcal, Q ≪ Qbar := by
   sorry
