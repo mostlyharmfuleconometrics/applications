@@ -21,11 +21,10 @@ contradicting identification.
 The paper's proof opens by invoking Assumption 4.1(ii) — some `dQ/dμ` lies in the *interior*
 of `𝒬` in the Banach space `𝐐` — and uses it to absorb the perturbation while keeping the
 density admissible. We do not model `𝐐`, so we take as a hypothesis exactly what interiority
-delivers: `AbsorbsBoundedPerturbation`, saying that for any *bounded* perturbation `h` some
-small enough multiple `η · h` can be added to the base density while staying in `𝒬` and
-staying nonnegative. An interior point of `𝒬` has a `𝐐`-ball around it inside `𝒬`, and
-`‖·‖_𝐐` dominates `‖·‖_{μ,1}`, so this is precisely the content of Assumption 4.1(ii) for
-the bounded perturbations that arise here.
+delivers: `AbsorbsPerturbation`, saying that a small enough multiple `η · h` of the specific
+perturbation `h` can be added to the base density while staying in `𝒬` and staying
+nonnegative. An interior point of `𝒬` has a `𝐐`-ball around it inside `𝒬`, and `‖·‖_𝐐`
+dominates `‖·‖_{μ,1}`, so this is precisely the content of Assumption 4.1(ii).
 
 This is the same device used in `Dominating.lean` for the Banach step of Lemma 4.1, and it
 keeps `MemTheta0` unchanged.
@@ -34,6 +33,15 @@ The hypothesis is deliberately *density-level* only. It supplies membership in `
 nonnegativity; the measure-level content — that the perturbed measure is a probability
 measure, induces `P`, and satisfies conditional independence, i.e. equations (77)–(80) — is
 what this file has to prove, so the statement is not circular.
+
+## Regularity of the multipliers
+
+The multipliers `s_j` are required to be measurable and bounded, which is what
+`s_j ∈ 𝒮_{Q_j} ⊆ L^∞(Q_{Y*T*X})` means on p. 1108. Both are genuinely needed rather than
+decorative. Without measurability, `∫ ℓ · s ∂Q` can be `0` by Bochner's convention while the
+charge is nonzero, breaking the `λ` identity. Without boundedness — more precisely without
+integrability of the score terms — `ChargeVanishes` can hold vacuously for the same reason
+while the perturbed measure has infinite total mass, breaking equations (77) and (78).
 -/
 
 namespace HansenEconometrics
@@ -117,6 +125,8 @@ theorem perturbedMeasure_isProbability [SigmaFinite μ] [IsProbabilityMeasure P]
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
     (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
     (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
+    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
+    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
     (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
     (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
     IsProbabilityMeasure (perturbedMeasure μ Qa data η) := by
@@ -133,6 +143,8 @@ theorem perturbedMeasure_induces [SigmaFinite μ] [IsProbabilityMeasure P]
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
     (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
     (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
+    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
+    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
     (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
     (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
     (perturbedMeasure μ Qa data η).map obsMap = P := by
@@ -146,6 +158,8 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
     (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
     (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
+    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
+    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
     (hdata : ∀ p ∈ data, p.2.2.map (fun s => (wproj s, zproj s))
       = (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
     {η : ℝ}
@@ -165,11 +179,12 @@ theorem exists_perturbation_mem_theta0 [SigmaFinite μ] [IsProbabilityMeasure P]
     {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
     (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
     (hdata : ∀ p ∈ data, p.2.2 ∈ Theta0 μ P obsMap PZX Qcal ∧ Sadm p.2.2 p.2.1)
+    (hmeas : ∀ p ∈ data, Measurable p.2.1)
     (hbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
     (hvanish : ChargeVanishes P obsMap data)
     {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P obsMap PZX Qcal)
     (habs : AbsorbsPerturbation μ Qcal Qa (perturbationDensity μ data))
-    (ell : Ys × Ts × X → ℝ) (hell : ∃ C, ∀ w, |ell w| ≤ C) :
+    (ell : Ys × Ts × X → ℝ) (hellmeas : Measurable ell) (hell : ∃ C, ∀ w, |ell w| ≤ C) :
     ∃ Qpert ∈ Theta0 μ P obsMap PZX Qcal, ∃ η : ℝ, 0 < η ∧
       lam ell Qpert = lam ell Qa
         + η * (data.map fun p => p.1 * ∫ s, ell (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum := by

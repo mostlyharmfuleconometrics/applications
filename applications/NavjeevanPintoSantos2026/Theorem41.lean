@@ -217,14 +217,16 @@ theorem theorem41_only_if [SigmaFinite μ] [IsProbabilityMeasure P]
     {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P (obs ev po) PZX Qcal)
     (habs : ∀ data, AdmissibleData μ P (obs ev po) PZX Qcal Sadm data →
       AbsorbsPerturbation μ Qcal Qa (perturbationDensity μ data))
-    (ell : Ys × Ts × X → ℝ) (hellbdd : ∃ C, ∀ w, |ell w| ≤ C)
+    (ell : Ys × Ts × X → ℝ) (hellmeas : Measurable ell) (hellbdd : ∃ C, ∀ w, |ell w| ≤ C)
     (hid : Identified μ P (obs ev po) PZX Qcal ell) :
     InTauClosure μ P ev po PZX Qcal Sadm ell := by
   intro data hdata hkill
   obtain ⟨Qpert, hQpert, η, hη, heq⟩ :=
     exists_perturbation_mem_theta0 (Sadm := Sadm) (measurable_obs hev hpo) data hdata
+      (fun p hp => (hSadm _ _ (hdata p hp).2).1)
       (fun p hp => (hSadm _ _ (hdata p hp).2).2)
-      (chargeVanishes_of_annihilates_Rrange hev hpo hSadm hdata hkill) hQa (habs data hdata) ell hellbdd
+      (chargeVanishes_of_annihilates_Rrange hev hpo hSadm hdata hkill) hQa (habs data hdata)
+      ell hellmeas hellbdd
   have hlam : lam ell Qpert = lam ell Qa := hid Qpert hQpert Qa hQa
   have : η * (data.map fun p => p.1 * ∫ s, ell (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum = 0 := by
     rw [hlam] at heq; linarith
@@ -244,10 +246,10 @@ theorem theorem41 [SigmaFinite μ] [IsProbabilityMeasure P]
     {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P (obs ev po) PZX Qcal)
     (habs : ∀ data, AdmissibleData μ P (obs ev po) PZX Qcal Sadm data →
       AbsorbsPerturbation μ Qcal Qa (perturbationDensity μ data))
-    (ell : Ys × Ts × X → ℝ) (hellbdd : ∃ C, ∀ w, |ell w| ≤ C) :
+    (ell : Ys × Ts × X → ℝ) (hellmeas : Measurable ell) (hellbdd : ∃ C, ∀ w, |ell w| ≤ C) :
     Identified μ P (obs ev po) PZX Qcal ell
       ↔ InTauClosure μ P ev po PZX Qcal Sadm ell :=
-  ⟨fun hid => theorem41_only_if hev hpo hSadm hQa habs ell hellbdd hid,
+  ⟨fun hid => theorem41_only_if hev hpo hSadm hQa habs ell hellmeas hellbdd hid,
    fun hcl => theorem41_if hev hpo hone hdom ell hcl⟩
 
 end Theorem41

@@ -63,7 +63,9 @@ Filled in as milestones land.
 | `ℬ`, the span of pairings `⟨·, s⟩_Q` | 1108 | `pairingSum`, `AdmissibleData` | — |
 | `ℓ` in the `τ`-closure of `R` | 1108 | `InTauClosure` | — |
 | Lemma 4.1 (convexity) | 1105 | `theta0_convex` | ✅ |
-| Lemma 4.1 (dominating measure) | 1105 | `exists_dominating_mem_theta0` | ❌ statement only |
+| Lemma 4.1 (dominating measure) | 1105 | `exists_dominating_mem_theta0` | ✅ |
+| eqs. (47)–(49), the mixture | 1118 | `mixtureMeasure`, `CountablyConvex` | ✅ |
+| Assumption 4.1(ii), norm-free | 1107 | `AbsorbsPerturbation` | — |
 | equation (53), domination mechanism | 1120 | `absolutelyContinuous_withDensity_of_ae_pos` | ✅ |
 | Lemma 4.2 | 1106 | `lemma42` | ✅ |
 | Lemma A.1 | 1125 | `condDistrib_eq_liftKernel` | ✅ |
@@ -85,7 +87,7 @@ Filled in as milestones land.
 | M1 | Setting, `Θ₀`, Lemma 4.1 convexity | done |
 | M2 | `Yop`, Lemma A.1, Corollary A.1 | done |
 | M3 | Lemma 4.2 | done |
-| M4 | Lemma 4.1 dominating half | **partial** — equation (53) proved, construction not |
+| M4 | Lemma 4.1 dominating half | done |
 | M5 | Layer A separation core | done |
 | M6 | Theorem 4.1 sufficiency | done |
 | M7 | Lemma A.3 and Theorem 4.1 necessity | **partial** — necessity proved modulo Lemma A.3 |
@@ -118,30 +120,32 @@ instrument variation.
 ### What is and is not established
 
 **Fully proved, standard axioms only** (`propext`, `Classical.choice`, `Quot.sound`):
-Lemma 4.1's convexity half, Lemma A.1, Corollary A.1, Lemma 4.2, equation (54), equation
-(53), the entire Layer A separation core, and **Theorem 4.1's sufficiency direction**.
+**Lemma 4.1** (both halves), **Lemma 4.2**, **Theorem 4.1's sufficiency direction**,
+Lemma A.1, Corollary A.1, equations (12), (53), (54), and the entire Layer A separation core.
 
-**Not proved — two `sorry`s remain**, both isolated so that nothing above depends on them:
+**Not proved:** `exists_perturbation_mem_theta0` (**Lemma A.3**, p. 1126) and the three
+equation-(77)–(80) lemmas it is assembled from. `theorem41_only_if` and the combined
+`theorem41` are proved *from* Lemma A.3, so they carry `sorryAx`; the reduction of necessity
+to Lemma A.3 is itself complete and machine-checked.
 
-1. `exists_perturbation_mem_theta0` (**Lemma A.3**, p. 1126). This is the declared fallback
-   of the project plan. `theorem41_only_if` and the combined `theorem41` are proved *from*
-   it, so they carry `sorryAx`; the reduction of necessity to Lemma A.3 is itself complete
-   and machine-checked.
+### How the Banach-space hypotheses are handled
 
-   ⚠️ **This statement is under-hypothesized and is not provable as written.** The paper's
-   proof needs Assumption 4.1(ii) — that some `dQ/dμ` lies in the *interior* of `𝒬` in `𝐐`
-   — which cannot be expressed while `Qcal` carries no norm. For a small enough `Qcal` the
-   conclusion is outright false. Completing it requires the `Lp` refactor of gap (2) below
-   *and* adding Assumption 4.1(ii). See the `Perturbation.lean` docstring.
-2. `exists_dominating_mem_theta0` (**Lemma 4.1**, dominating half, p. 1105). Blocked by an
-   encoding limitation rather than a proof difficulty: the Cauchy argument of equations
-   (47)–(48) lives in the Banach space `𝐐` of Assumption 2.2(iii), while `Qcal` here is a
-   set of raw functions carrying no norm. Formalising it requires restating the density
-   clause of `MemTheta0` over `MeasureTheory.Lp`, which would change a definition that
-   already-proved results depend on. See the `Dominating.lean` docstring.
+Assumption 2.2(iii) places `dQ/dμ` in a closed convex subset `𝒬` of a Banach space `𝐐`, and
+Assumption 4.1(ii) asks for a density in the *interior* of `𝒬`. We do not model `𝐐`. Instead,
+each place the paper uses it, we take as a hypothesis exactly what the Banach argument
+*delivers*, stated without a norm:
 
-Lemma 4.2 and Theorem 4.1's sufficiency direction take the domination property as an
-explicit hypothesis `hdom`, so gap (2) does not propagate into them.
+| Paper | Used for | Lean |
+|---|---|---|
+| convexity + closedness + completeness, eqs. (48)–(49) | Lemma 4.1 | `CountablyConvex` |
+| separability of `μ`, eq. (47) | Lemma 4.1 | `HasDenseCountableSubfamily` |
+| Assumption 4.1(ii), interiority | Lemma A.3 | `AbsorbsPerturbation` |
+
+The `L¹` norm is written out as `∫ |f - g| ∂μ`, so no normed-space structure on `Qcal` is
+required and `MemTheta0` stays unchanged. `AbsorbsPerturbation` is indexed by the *specific*
+perturbation rather than quantified over bounded functions, because the perturbation
+`∑_j c_j s_j · dQ_j/dμ` arising in Lemma A.3 is not bounded in general — what makes it
+admissible is the second clause of `𝒮_Q` on p. 1108, that `s · dQ/dμ` lie in `𝐐`.
 
 ## Faithfulness decisions
 
