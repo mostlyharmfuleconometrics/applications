@@ -209,13 +209,14 @@ The paper argues by contradiction: a functional `B₀ ∈ ℬ` annihilating `R` 
 feeds Lemma A.3, producing `Q̄, Q^a ∈ Θ₀` with `λ_{Q̄} = λ_{Q^a} + η B₀(ℓ) ≠ λ_{Q^a}`. In the
 annihilator formulation the Hahn–Banach step that produced `B₀` is unnecessary — the
 functional is handed to us — so the argument is exactly the Lemma A.3 application. -/
-theorem theorem41_only_if [SigmaFinite μ]
+theorem theorem41_only_if [SigmaFinite μ] [IsProbabilityMeasure P]
     (hev : Measurable fun p : Ts × Z => ev p.1 p.2)
     (hpo : Measurable fun p : Ys × T => po p.1 p.2)
     {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
     (hSadm : ∀ Q s, Sadm Q s → Measurable s ∧ ∃ C, ∀ w, |s w| ≤ C)
     {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P (obs ev po) PZX Qcal)
-    (habs : AbsorbsBoundedPerturbation μ Qcal Qa)
+    (habs : ∀ data, AdmissibleData μ P (obs ev po) PZX Qcal Sadm data →
+      AbsorbsPerturbation μ Qcal Qa (perturbationDensity μ data))
     (ell : Ys × Ts × X → ℝ) (hellbdd : ∃ C, ∀ w, |ell w| ≤ C)
     (hid : Identified μ P (obs ev po) PZX Qcal ell) :
     InTauClosure μ P ev po PZX Qcal Sadm ell := by
@@ -223,7 +224,7 @@ theorem theorem41_only_if [SigmaFinite μ]
   obtain ⟨Qpert, hQpert, η, hη, heq⟩ :=
     exists_perturbation_mem_theta0 (Sadm := Sadm) (measurable_obs hev hpo) data hdata
       (fun p hp => (hSadm _ _ (hdata p hp).2).2)
-      (chargeVanishes_of_annihilates_Rrange hev hpo hSadm hdata hkill) hQa habs ell hellbdd
+      (chargeVanishes_of_annihilates_Rrange hev hpo hSadm hdata hkill) hQa (habs data hdata) ell hellbdd
   have hlam : lam ell Qpert = lam ell Qa := hid Qpert hQpert Qa hQa
   have : η * (data.map fun p => p.1 * ∫ s, ell (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum = 0 := by
     rw [hlam] at heq; linarith
@@ -232,7 +233,7 @@ theorem theorem41_only_if [SigmaFinite μ]
 
 /-- **Theorem 4.1** (p. 1108): `λ_{Q₀}` is identified if and only if `ℓ` belongs to the
 `τ`-closure of `R`. -/
-theorem theorem41 [SigmaFinite μ]
+theorem theorem41 [SigmaFinite μ] [IsProbabilityMeasure P]
     (hev : Measurable fun p : Ts × Z => ev p.1 p.2)
     (hpo : Measurable fun p : Ys × T => po p.1 p.2)
     {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
@@ -241,7 +242,8 @@ theorem theorem41 [SigmaFinite μ]
     {Qbar : Measure (Unobs Ys Ts Z X)}
     (hdom : ∀ Q ∈ Theta0 μ P (obs ev po) PZX Qcal, Q ≪ Qbar)
     {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P (obs ev po) PZX Qcal)
-    (habs : AbsorbsBoundedPerturbation μ Qcal Qa)
+    (habs : ∀ data, AdmissibleData μ P (obs ev po) PZX Qcal Sadm data →
+      AbsorbsPerturbation μ Qcal Qa (perturbationDensity μ data))
     (ell : Ys × Ts × X → ℝ) (hellbdd : ∃ C, ∀ w, |ell w| ≤ C) :
     Identified μ P (obs ev po) PZX Qcal ell
       ↔ InTauClosure μ P ev po PZX Qcal Sadm ell :=

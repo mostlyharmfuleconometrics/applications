@@ -81,16 +81,23 @@ noncomputable def perturbedMeasure
     Measure (Unobs Ys Ts Z X) :=
   μ.withDensity fun s => ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s)
 
-/-- **Assumption 4.1(ii)**, stated without reference to a norm.
+/-- **Assumption 4.1(ii)**, stated without reference to a norm, for a *specific* perturbation.
 
-Interiority of `dQ^a/dμ` in `𝒬` says that a small enough multiple of any bounded
-perturbation can be added while remaining in `𝒬` and remaining nonnegative. -/
-def AbsorbsBoundedPerturbation
+Interiority of `dQ^a/dμ` in `𝒬` says that a small enough multiple of an admissible
+perturbation can be added while remaining in `𝒬` and remaining nonnegative.
+
+The perturbation is a parameter rather than universally quantified over bounded functions.
+That is deliberate and matters: the perturbation arising in Lemma A.3 is
+`∑_j c_j s_j · dQ_j/dμ`, which is **not** bounded in general, because Radon–Nikodym
+densities need not be. What makes it admissible is the second clause of the paper's
+definition of `𝒮_Q` (p. 1108), `𝒮_Q ≡ {s ∈ L^∞(Q_{Y*T*X}) : s · dQ/dμ ∈ 𝐐}` — precisely the
+requirement that `s · dQ/dμ` lie in the Banach space. Quantifying over bounded `h` instead
+would be both unfaithful and unusable here. -/
+def AbsorbsPerturbation
     (μ : Measure (Unobs Ys Ts Z X)) (Qcal : Set (Unobs Ys Ts Z X → ℝ))
-    (Qa : Measure (Unobs Ys Ts Z X)) : Prop :=
-  ∀ h : Unobs Ys Ts Z X → ℝ, (∃ C, ∀ s, |h s| ≤ C) →
-    ∃ η : ℝ, 0 < η ∧ (fun s => densityOf μ Qa s + η * h s) ∈ Qcal
-      ∧ ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * h s
+    (Qa : Measure (Unobs Ys Ts Z X)) (h : Unobs Ys Ts Z X → ℝ) : Prop :=
+  ∃ η : ℝ, 0 < η ∧ (fun s => densityOf μ Qa s + η * h s) ∈ Qcal
+    ∧ ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * h s
 
 variable {obsMap : Unobs Ys Ts Z X → Obs T Z X}
 
@@ -105,9 +112,11 @@ theorem perturbedMeasure_ac
 
 Total mass is preserved because the charge integrates to zero against the constant function,
 which is condition (76). -/
-theorem perturbedMeasure_isProbability [SigmaFinite μ]
+theorem perturbedMeasure_isProbability [SigmaFinite μ] [IsProbabilityMeasure P]
     {Qa : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Qa] (hQaac : Qa ≪ μ)
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
+    (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
+    (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
     (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
     (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
     IsProbabilityMeasure (perturbedMeasure μ Qa data η) := by
@@ -117,11 +126,13 @@ theorem perturbedMeasure_isProbability [SigmaFinite μ]
 
 This is where condition (76) does its work: the perturbation contributes zero to the
 expectation of any function of the observables. -/
-theorem perturbedMeasure_induces [SigmaFinite μ]
+theorem perturbedMeasure_induces [SigmaFinite μ] [IsProbabilityMeasure P]
     (hobs : Measurable obsMap)
     {Qa : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Qa] (hQaac : Qa ≪ μ)
     (hQamap : Qa.map obsMap = P)
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
+    (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
+    (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
     (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
     (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
     (perturbedMeasure μ Qa data η).map obsMap = P := by
@@ -133,6 +144,8 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
     (hQaci : Qa.map (fun s => (wproj s, zproj s))
       = (Qa.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
+    (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
+    (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
     (hdata : ∀ p ∈ data, p.2.2.map (fun s => (wproj s, zproj s))
       = (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
     {η : ℝ}
@@ -147,7 +160,7 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
 Given a finite admissible collection whose conditional charge vanishes as in (76), and a base
 measure whose density can absorb bounded perturbations (Assumption 4.1(ii)), the perturbed
 measure lies in `Θ₀` and shifts `λ` by `η` times the charge at `ℓ`. -/
-theorem exists_perturbation_mem_theta0 [SigmaFinite μ]
+theorem exists_perturbation_mem_theta0 [SigmaFinite μ] [IsProbabilityMeasure P]
     (hobs : Measurable obsMap)
     {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
     (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
@@ -155,7 +168,7 @@ theorem exists_perturbation_mem_theta0 [SigmaFinite μ]
     (hbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
     (hvanish : ChargeVanishes P obsMap data)
     {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P obsMap PZX Qcal)
-    (habs : AbsorbsBoundedPerturbation μ Qcal Qa)
+    (habs : AbsorbsPerturbation μ Qcal Qa (perturbationDensity μ data))
     (ell : Ys × Ts × X → ℝ) (hell : ∃ C, ∀ w, |ell w| ≤ C) :
     ∃ Qpert ∈ Theta0 μ P obsMap PZX Qcal, ∃ η : ℝ, 0 < η ∧
       lam ell Qpert = lam ell Qa
