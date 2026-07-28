@@ -78,8 +78,8 @@ Filled in as milestones land.
 
 | Milestone | Description | Status |
 |---|---|---|
-| M0 | Mathlib reconnaissance | in progress |
-| M1 | Setting, `Θ₀`, Lemma 4.1 convexity | not started |
+| M0 | Mathlib reconnaissance | done |
+| M1 | Setting, `Θ₀`, Lemma 4.1 convexity | done |
 | M2 | `Yop`, Lemma A.1, Corollary A.1 | not started |
 | M3 | Lemma 4.2 | not started |
 | M4 | Lemma 4.1 dominating half | not started |
@@ -103,6 +103,11 @@ can check what was and was not proved.
 * **`T* : Z → T` carries an abstract measurable structure** together with a
   hypothesis that evaluation `(t*, z) ↦ t* z` is measurable, rather than a
   function-space σ-algebra.
+* **`P_{Z|X}` is required to be a Markov kernel.** This is not cosmetic.
+  `Measure.compProd` is *defined* to be `0` when the kernel is not s-finite, so without
+  `[IsMarkovKernel PZX]` the `condIndep` clause of `MemTheta0` would read `Q.map _ = 0`,
+  which no probability measure satisfies. `Θ₀` would then be empty and every result about
+  it vacuously true. See `liftKernel_isMarkovKernel` in `Setting.lean`.
 * **Closure is stated topologically, not via nets.** Footnote 9 (p. 1108) notes that
   Theorem 4.1 delivers a net rather than a sequence; phrasing membership as
   `ℓ ∈ closure R` in the `τ` topology is the faithful reading and is

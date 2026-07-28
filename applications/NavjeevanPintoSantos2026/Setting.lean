@@ -124,6 +124,16 @@ conditional law of `Z` given `(Y*, T*, X)`. -/
 noncomputable def liftKernel (PZX : Kernel X Z) : Kernel (Ys × Ts × X) Z :=
   PZX.comap (fun w : Ys × Ts × X => w.2.2) measurable_snd.snd
 
+/-- `liftKernel` preserves the Markov property.
+
+This instance matters for more than convenience. `Measure.compProd` is *defined* to be `0`
+when the kernel is not s-finite, so without it the `condIndep` clause of `MemTheta0` would
+read `Q.map _ = 0`, which no probability measure satisfies — making `Θ₀` empty and every
+result about it vacuously true. Requiring `PZX` to be Markov rules this out. -/
+instance liftKernel_isMarkovKernel (PZX : Kernel X Z) [IsMarkovKernel PZX] :
+    IsMarkovKernel (liftKernel (Ys := Ys) (Ts := Ts) PZX) :=
+  Kernel.IsMarkovKernel.comap _ _
+
 /-- The real-valued density of `Q` with respect to `μ`.
 
 The paper's `dQ/dμ`. We take `toReal` because Assumption 2.2(iii) places the density in a
