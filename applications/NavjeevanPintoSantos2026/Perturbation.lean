@@ -12,34 +12,28 @@ Navjeevan–Pinto–Santos (2026), pp. 1126–1127:
 > `Q̄(A) ≡ Q^a(A) + η ∑_j E_{Q_j}[s_j(Y*, T*, X) 1{(Y*, T*, Z, X) ∈ A}]`
 > belongs to `Θ₀`.
 
-This is the engine of Theorem 4.1's necessity direction. Given a functional in `ℬ` that
-annihilates `R` but not `ℓ`, it manufactures two elements of `Θ₀` whose `λ` values differ,
+This is the engine of Theorem 4.1's necessity direction: given a functional in `ℬ`
+annihilating `R` but not `ℓ`, it manufactures two elements of `Θ₀` whose `λ` values differ,
 contradicting identification.
 
-The construction uses Assumption 4.1(ii) — that some `dQ/dμ` lies in the *interior* of `𝒬`
-— to absorb the perturbation while staying inside the admissible density class, which is
-the only place in the paper where interiority is needed.
+## Assumption 4.1(ii), stated without a norm
 
-## Status — READ BEFORE ATTEMPTING A PROOF
+The paper's proof opens by invoking Assumption 4.1(ii) — some `dQ/dμ` lies in the *interior*
+of `𝒬` in the Banach space `𝐐` — and uses it to absorb the perturbation while keeping the
+density admissible. We do not model `𝐐`, so we take as a hypothesis exactly what interiority
+delivers: `AbsorbsBoundedPerturbation`, saying that for any *bounded* perturbation `h` some
+small enough multiple `η · h` can be added to the base density while staying in `𝒬` and
+staying nonnegative. An interior point of `𝒬` has a `𝐐`-ball around it inside `𝒬`, and
+`‖·‖_𝐐` dominates `‖·‖_{μ,1}`, so this is precisely the content of Assumption 4.1(ii) for
+the bounded perturbations that arise here.
 
-`exists_perturbation_mem_theta0` is stated but not proved. Per the project plan this is the
-one result permitted to remain statement-only; it is isolated here so that Lemma 4.1,
-Lemma 4.2, the Layer A separation core, and Theorem 4.1's sufficiency direction do not
-depend on it.
+This is the same device used in `Dominating.lean` for the Banach step of Lemma 4.1, and it
+keeps `MemTheta0` unchanged.
 
-**The statement below is deliberately under-hypothesized and should not be expected to be
-provable as written.** The paper's proof opens "By Assumption 4.1(ii), there is a `Q^i ∈ Θ₀`
-such that `dQ^i/dμ` belongs to the *interior* of `𝒬` in `𝐐`", and interiority is what lets
-the perturbation `Q^a + η ∑_j …` be absorbed while keeping its density inside the admissible
-class. That hypothesis is absent here because `Qcal : Set (Unobs Ys Ts Z X → ℝ)` carries no
-norm and no topology, so "interior of `𝒬` in `𝐐`" cannot currently be expressed — the same
-encoding limitation that blocks the dominating half of Lemma 4.1 (see `Dominating.lean`).
-
-Concretely: for a small enough `Qcal` the conclusion is false, since no nonzero perturbation
-keeps the density in the class. Anyone completing this proof must **first** restate
-`MemTheta0`'s density clause over `MeasureTheory.Lp` and **add** Assumption 4.1(ii) as a
-hypothesis. Closing the `sorry` without doing so would mean either an unsound proof or a
-silent strengthening of the hypotheses.
+The hypothesis is deliberately *density-level* only. It supplies membership in `𝒬` and
+nonnegativity; the measure-level content — that the perturbed measure is a probability
+measure, induces `P`, and satisfies conditional independence, i.e. equations (77)–(80) — is
+what this file has to prove, so the statement is not circular.
 -/
 
 namespace HansenEconometrics
@@ -59,17 +53,11 @@ variable {T Z X Ys Ts : Type*}
   {ev : Ts → Z → T} {po : Ys → T → ℝ}
   {PZX : Kernel X Z} [IsMarkovKernel PZX] {Qcal : Set (Unobs Ys Ts Z X → ℝ)}
 
-/-- The signed set function `A ↦ ∑_j c_j E_{Q_j}[s_j · 1_A]` appearing in Lemma A.3. -/
-noncomputable def perturbationCharge
-    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
-    (A : Set (Unobs Ys Ts Z X)) : ℝ :=
-  (data.map fun p => p.1 * ∫ s, Set.indicator A (fun s' => p.2.1 (wproj s')) s ∂p.2.2).sum
-
 /-- Condition (76) (p. 1126): `∑_j c_j E_{Q_j}[s_j(Y*, T*, X) | Y, T, Z, X] = 0`, `P`-a.s.
 
 Stated in the equivalent weak form: the charge integrates to zero against every
-`g ∈ L¹(P)`. By the defining property of conditional expectation this says exactly that
-the sum of conditional expectations vanishes `P`-almost surely, and it is the form that
+`g ∈ L¹(P)`. By the defining property of conditional expectation this says exactly that the
+sum of conditional expectations vanishes `P`-almost surely, and it is the form that
 Theorem 4.1's necessity direction produces from "the functional annihilates `R`" — see
 equation (54), p. 1120. -/
 def ChargeVanishes
@@ -78,22 +66,100 @@ def ChargeVanishes
   ∀ g : Obs T Z X → ℝ, Integrable g P →
     (data.map fun p => p.1 * ∫ s, g (obsMap s) * p.2.1 (wproj s) ∂p.2.2).sum = 0
 
+/-- The density of the perturbation: `∑_j c_j s_j(Y*, T*, X) dQ_j/dμ`. -/
+noncomputable def perturbationDensity
+    (μ : Measure (Unobs Ys Ts Z X))
+    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
+    (s : Unobs Ys Ts Z X) : ℝ :=
+  (data.map fun p => p.1 * p.2.1 (wproj s) * densityOf μ p.2.2 s).sum
+
+/-- The perturbed measure `Q̄` of Lemma A.3, presented through its density with respect to
+`μ`: `dQ̄/dμ = dQ^a/dμ + η ∑_j c_j s_j dQ_j/dμ`. -/
+noncomputable def perturbedMeasure
+    (μ Qa : Measure (Unobs Ys Ts Z X))
+    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))) (η : ℝ) :
+    Measure (Unobs Ys Ts Z X) :=
+  μ.withDensity fun s => ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s)
+
+/-- **Assumption 4.1(ii)**, stated without reference to a norm.
+
+Interiority of `dQ^a/dμ` in `𝒬` says that a small enough multiple of any bounded
+perturbation can be added while remaining in `𝒬` and remaining nonnegative. -/
+def AbsorbsBoundedPerturbation
+    (μ : Measure (Unobs Ys Ts Z X)) (Qcal : Set (Unobs Ys Ts Z X → ℝ))
+    (Qa : Measure (Unobs Ys Ts Z X)) : Prop :=
+  ∀ h : Unobs Ys Ts Z X → ℝ, (∃ C, ∀ s, |h s| ≤ C) →
+    ∃ η : ℝ, 0 < η ∧ (fun s => densityOf μ Qa s + η * h s) ∈ Qcal
+      ∧ ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * h s
+
+variable {obsMap : Unobs Ys Ts Z X → Obs T Z X}
+
+/-- The perturbed measure is absolutely continuous with respect to `μ`. -/
+theorem perturbedMeasure_ac
+    (Qa : Measure (Unobs Ys Ts Z X))
+    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))) (η : ℝ) :
+    perturbedMeasure μ Qa data η ≪ μ :=
+  withDensity_absolutelyContinuous _ _
+
+/-- **Equation (77)** (p. 1127): the perturbed measure is a probability measure.
+
+Total mass is preserved because the charge integrates to zero against the constant function,
+which is condition (76). -/
+theorem perturbedMeasure_isProbability [SigmaFinite μ]
+    {Qa : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Qa] (hQaac : Qa ≪ μ)
+    {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
+    (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
+    (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
+    IsProbabilityMeasure (perturbedMeasure μ Qa data η) := by
+  sorry
+
+/-- **Equation (78)** (p. 1127): the perturbed measure induces the same law of observables.
+
+This is where condition (76) does its work: the perturbation contributes zero to the
+expectation of any function of the observables. -/
+theorem perturbedMeasure_induces [SigmaFinite μ]
+    (hobs : Measurable obsMap)
+    {Qa : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Qa] (hQaac : Qa ≪ μ)
+    (hQamap : Qa.map obsMap = P)
+    {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
+    (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
+    (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
+    (perturbedMeasure μ Qa data η).map obsMap = P := by
+  sorry
+
+/-- **Equations (79)–(80)** (p. 1127): conditional independence survives the perturbation. -/
+theorem perturbedMeasure_condIndep [SigmaFinite μ]
+    {Qa : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Qa] (hQaac : Qa ≪ μ)
+    (hQaci : Qa.map (fun s => (wproj s, zproj s))
+      = (Qa.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
+    {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
+    (hdata : ∀ p ∈ data, p.2.2.map (fun s => (wproj s, zproj s))
+      = (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
+    {η : ℝ}
+    (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
+    (perturbedMeasure μ Qa data η).map (fun s => (wproj s, zproj s))
+      = ((perturbedMeasure μ Qa data η).map
+          (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX := by
+  sorry
+
 /-- **Lemma A.3** (p. 1126).
 
-Given a finite admissible collection whose conditional charge vanishes as in (76), there is
-`Q^a ∈ Θ₀` and `η > 0` such that the perturbed measure also lies in `Θ₀`. The conclusion is
-packaged as the existence of two elements of `Θ₀` differing by `η` times the charge, which
-is the form Theorem 4.1's necessity direction consumes. -/
-theorem exists_perturbation_mem_theta0
+Given a finite admissible collection whose conditional charge vanishes as in (76), and a base
+measure whose density can absorb bounded perturbations (Assumption 4.1(ii)), the perturbed
+measure lies in `Θ₀` and shifts `λ` by `η` times the charge at `ℓ`. -/
+theorem exists_perturbation_mem_theta0 [SigmaFinite μ]
+    (hobs : Measurable obsMap)
     {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
     (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
-    (hdata : ∀ p ∈ data, p.2.2 ∈ Theta0 μ P (obs ev po) PZX Qcal ∧ Sadm p.2.2 p.2.1)
-    (hvanish : ChargeVanishes P (obs ev po) data)
-    (ell : Ys × Ts × X → ℝ) :
-    ∃ Qa ∈ Theta0 μ P (obs ev po) PZX Qcal, ∃ Qpert ∈ Theta0 μ P (obs ev po) PZX Qcal,
-      ∃ η : ℝ, 0 < η ∧
-        lam ell Qpert = lam ell Qa
-          + η * (data.map fun p => p.1 * ∫ s, ell (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum := by
+    (hdata : ∀ p ∈ data, p.2.2 ∈ Theta0 μ P obsMap PZX Qcal ∧ Sadm p.2.2 p.2.1)
+    (hbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
+    (hvanish : ChargeVanishes P obsMap data)
+    {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P obsMap PZX Qcal)
+    (habs : AbsorbsBoundedPerturbation μ Qcal Qa)
+    (ell : Ys × Ts × X → ℝ) (hell : ∃ C, ∀ w, |ell w| ≤ C) :
+    ∃ Qpert ∈ Theta0 μ P obsMap PZX Qcal, ∃ η : ℝ, 0 < η ∧
+      lam ell Qpert = lam ell Qa
+        + η * (data.map fun p => p.1 * ∫ s, ell (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum := by
   sorry
 
 end Perturbation
