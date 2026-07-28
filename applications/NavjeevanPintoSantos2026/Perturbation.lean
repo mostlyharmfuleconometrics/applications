@@ -20,12 +20,26 @@ The construction uses Assumption 4.1(ii) — that some `dQ/dμ` lies in the *int
 — to absorb the perturbation while staying inside the admissible density class, which is
 the only place in the paper where interiority is needed.
 
-## Status
+## Status — READ BEFORE ATTEMPTING A PROOF
 
-`perturbedMeasure` and `exists_perturbation_mem_theta0` are stated but the latter is not yet
-proved. Per the project plan this is the one result permitted to remain statement-only: it
-is isolated here so that Lemma 4.1, Lemma 4.2, the Layer A separation core, and Theorem
-4.1's sufficiency direction do not depend on it.
+`exists_perturbation_mem_theta0` is stated but not proved. Per the project plan this is the
+one result permitted to remain statement-only; it is isolated here so that Lemma 4.1,
+Lemma 4.2, the Layer A separation core, and Theorem 4.1's sufficiency direction do not
+depend on it.
+
+**The statement below is deliberately under-hypothesized and should not be expected to be
+provable as written.** The paper's proof opens "By Assumption 4.1(ii), there is a `Q^i ∈ Θ₀`
+such that `dQ^i/dμ` belongs to the *interior* of `𝒬` in `𝐐`", and interiority is what lets
+the perturbation `Q^a + η ∑_j …` be absorbed while keeping its density inside the admissible
+class. That hypothesis is absent here because `Qcal : Set (Unobs Ys Ts Z X → ℝ)` carries no
+norm and no topology, so "interior of `𝒬` in `𝐐`" cannot currently be expressed — the same
+encoding limitation that blocks the dominating half of Lemma 4.1 (see `Dominating.lean`).
+
+Concretely: for a small enough `Qcal` the conclusion is false, since no nonzero perturbation
+keeps the density in the class. Anyone completing this proof must **first** restate
+`MemTheta0`'s density clause over `MeasureTheory.Lp` and **add** Assumption 4.1(ii) as a
+hypothesis. Closing the `sorry` without doing so would mean either an unsound proof or a
+silent strengthening of the hypotheses.
 -/
 
 namespace HansenEconometrics

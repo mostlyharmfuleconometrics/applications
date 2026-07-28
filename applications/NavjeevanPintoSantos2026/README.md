@@ -127,6 +127,12 @@ Lemma 4.1's convexity half, Lemma A.1, Corollary A.1, Lemma 4.2, equation (54), 
    of the project plan. `theorem41_only_if` and the combined `theorem41` are proved *from*
    it, so they carry `sorryAx`; the reduction of necessity to Lemma A.3 is itself complete
    and machine-checked.
+
+   ⚠️ **This statement is under-hypothesized and is not provable as written.** The paper's
+   proof needs Assumption 4.1(ii) — that some `dQ/dμ` lies in the *interior* of `𝒬` in `𝐐`
+   — which cannot be expressed while `Qcal` carries no norm. For a small enough `Qcal` the
+   conclusion is outright false. Completing it requires the `Lp` refactor of gap (2) below
+   *and* adding Assumption 4.1(ii). See the `Perturbation.lean` docstring.
 2. `exists_dominating_mem_theta0` (**Lemma 4.1**, dominating half, p. 1105). Blocked by an
    encoding limitation rather than a proof difficulty: the Cauchy argument of equations
    (47)–(48) lives in the Banach space `𝐐` of Assumption 2.2(iii), while `Qcal` here is a
