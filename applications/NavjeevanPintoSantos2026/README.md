@@ -72,12 +72,13 @@ Filled in as milestones land.
 | Corollary A.1 / equation (13) | 1125 | `condExp_obs_eq_Yop` | ✅ |
 | equation (54) | 1120 | `chargeVanishes_of_annihilates_Rrange` | ✅ |
 | condition (76) | 1126 | `ChargeVanishes` | — |
-| Lemma A.3 | 1126 | `exists_perturbation_mem_theta0` | ❌ statement only |
+| Lemma A.3 | 1126 | `exists_perturbation_mem_theta0` | ✅ |
 | Aliprantis–Border 5.80 | 1120 | `exists_dual_eq_zero_of_notMem_closed_submodule` | ✅ |
 | Aliprantis–Border 5.73 + 5.80, weak form | 1120 | `mem_weak_closure_iff` | ✅ |
 | Theorem 4.1, ⇐ (sufficiency) | 1108 | `theorem41_if` | ✅ |
-| Theorem 4.1, ⇒ (necessity) | 1108 | `theorem41_only_if` | ⚠️ modulo Lemma A.3 |
-| Theorem 4.1 (iff) | 1108 | `theorem41` | ⚠️ modulo Lemma A.3 |
+| eqs. (77), (78), (79)–(80) | 1127 | `perturbedMeasure_isProbability`, `_induces`, `_condIndep` | ✅ |
+| Theorem 4.1, ⇒ (necessity) | 1108 | `theorem41_only_if` | ✅ |
+| Theorem 4.1 (iff) | 1108 | `theorem41` | ✅ |
 
 ## Status
 
@@ -90,7 +91,7 @@ Filled in as milestones land.
 | M4 | Lemma 4.1 dominating half | done |
 | M5 | Layer A separation core | done |
 | M6 | Theorem 4.1 sufficiency | done |
-| M7 | Lemma A.3 and Theorem 4.1 necessity | **partial** — necessity proved modulo Lemma A.3 |
+| M7 | Lemma A.3 and Theorem 4.1 necessity | done |
 | M8 | Anti-vacuity witnesses | done — `Sanity.lean` |
 
 ### Anti-vacuity (`Sanity.lean`)
@@ -119,14 +120,12 @@ instrument variation.
 
 ### What is and is not established
 
-**Fully proved, standard axioms only** (`propext`, `Classical.choice`, `Quot.sound`):
-**Lemma 4.1** (both halves), **Lemma 4.2**, **Theorem 4.1's sufficiency direction**,
-Lemma A.1, Corollary A.1, equations (12), (53), (54), and the entire Layer A separation core.
+**Everything in scope is proved, with standard axioms only** (`propext`, `Classical.choice`,
+`Quot.sound`). There are no `sorry`s in this development.
 
-**Not proved:** `exists_perturbation_mem_theta0` (**Lemma A.3**, p. 1126) and the three
-equation-(77)–(80) lemmas it is assembled from. `theorem41_only_if` and the combined
-`theorem41` are proved *from* Lemma A.3, so they carry `sorryAx`; the reduction of necessity
-to Lemma A.3 is itself complete and machine-checked.
+That covers **Lemma 4.1** (both halves), **Lemma 4.2**, **Theorem 4.1** in both directions and
+as an iff, together with Lemmas A.1 and A.3, Corollary A.1, equations (12), (53), (54),
+(77), (78), (79)–(80), and the Layer A separation core.
 
 ### How the Banach-space hypotheses are handled
 
