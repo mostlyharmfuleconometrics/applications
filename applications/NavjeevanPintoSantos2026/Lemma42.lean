@@ -51,7 +51,27 @@ theorem lemma42
     (hell : ∀ᵐ s ∂Qbar, Yop ev po PZX kappa (wproj s) = ell (wproj s))
     {Q : Measure (Unobs Ys Ts Z X)} (hQ : Q ∈ Theta0 μ P (obs ev po) PZX Qcal) :
     Integrable (fun s => ell (wproj s)) Q ∧ lam ell Q = ∫ o, kappa o ∂P := by
-  sorry
+  letI : IsProbabilityMeasure Q := hQ.isProb
+  have hA1 :
+      Q[fun s => kappa (obs ev po s) | MeasurableSpace.comap wproj inferInstance]
+        =ᵐ[Q] fun s => ell (wproj s) :=
+    (condExp_obs_eq_Yop hev hpo hQ kappa hkappa).trans ((hdom Q hQ).ae_le hell)
+  have hint : Integrable (fun s => ell (wproj s)) Q := integrable_condExp.congr hA1
+  constructor
+  · exact hint
+  · rw [lam]
+    calc
+      ∫ s, ell (wproj s) ∂Q =
+          ∫ s, Q[fun a => kappa (obs ev po a) |
+            MeasurableSpace.comap wproj inferInstance] s ∂Q :=
+        integral_congr_ae hA1.symm
+      _ = ∫ s, kappa (obs ev po s) ∂Q := integral_condExp measurable_wproj.comap_le
+      _ = ∫ o, kappa o ∂P := by
+        have hkappaQ : AEStronglyMeasurable kappa (Q.map (obs ev po)) := by
+          rw [hQ.induces]
+          exact hkappa.1
+        rw [← hQ.induces]
+        exact (integral_map (measurable_obs hev hpo).aemeasurable hkappaQ).symm
 
 end Lemma42
 

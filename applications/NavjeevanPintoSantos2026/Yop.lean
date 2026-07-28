@@ -58,7 +58,7 @@ theorem obsAt_indicator_sum [Fintype T] [DecidableEq T]
     f (obsAt ev po w z)
       = ∑ t : T, Set.indicator {z' | ev w.2.1 z' = t}
           (fun z' => f (po w.1 t, t, z', w.2.2)) z := by
-  sorry
+  simp [Set.indicator_apply, obsAt]
 
 /-- **Equation (12)** (p. 1106) in the paper's own form, as a finite sum of integrals.
 
@@ -70,7 +70,9 @@ theorem Yop_eq_sum [Fintype T] [DecidableEq T]
     Yop ev po PZX f w
       = ∑ t : T, ∫ z, Set.indicator {z' | ev w.2.1 z' = t}
           (fun z' => f (po w.1 t, t, z', w.2.2)) z ∂(PZX w.2.2) := by
-  sorry
+  rw [Yop]
+  simp_rw [obsAt_indicator_sum (ev := ev) (po := po) f w]
+  exact integral_finset_sum Finset.univ fun t _ => hint t
 
 end Yop
 

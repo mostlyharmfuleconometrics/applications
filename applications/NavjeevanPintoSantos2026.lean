@@ -4,3 +4,5 @@ import applications.NavjeevanPintoSantos2026.Yop
 import applications.NavjeevanPintoSantos2026.Kernel
 import applications.NavjeevanPintoSantos2026.Lemma42
 import applications.NavjeevanPintoSantos2026.Separation
+import applications.NavjeevanPintoSantos2026.Perturbation
+import applications.NavjeevanPintoSantos2026.Theorem41
