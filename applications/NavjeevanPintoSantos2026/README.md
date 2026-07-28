@@ -46,33 +46,36 @@ Root re-export is `applications/NavjeevanPintoSantos2026.lean`, imported by
 
 Filled in as milestones land.
 
-| Paper object | Page | Lean name |
-|---|---|---|
-| unobservable space `(Y*, T*, Z, X)` | 1097 | `S` |
-| observable space `(Y, T, Z, X)` | 1097 | `O` |
-| `T = T*(Z)`, `Y = Y*(T)` (Assumption 2.1(ii)) | 1098 | `obs` |
-| `Q₀`, law of the unobservables | 1098 | `Q₀` |
-| `P`, law of the observables | 1098 | `P := Q₀.map obs` |
-| Assumption 2.2 | 1098 | `Model` |
-| identified set `Θ₀` | 1098 | `Theta0` |
-| `λ_Q ≡ E_Q[ℓ(Y*, T*, X)]` (eq. 1) | 1098 | `lam` |
-| identification of `λ_{Q₀}` | 1098 | `Identified` |
-| operator `Y` (eq. 12) | 1106 | `Yop` |
-| `Y(f) = E_Q[f(Y,T,Z,X) \| Y*,T*,X]` (eq. 13) | 1106 | `Yop_eq_condExp` |
-| range `R` of `Y` | 1107 | `Rrange` |
-| `S_Q` | 1108 | `SQ` |
-| `ℬ` | 1108 | `Bcal` |
-| `τ` topology | 1108 | `tauTopology` |
-| Assumption 4.1 | 1107 | `Assumption41` |
-| Lemma 4.1 (convexity) | 1105 | `theta0_convex` |
-| Lemma 4.1 (dominating measure) | 1105 | `exists_dominating_mem_theta0` |
-| Lemma 4.2 | 1106 | `lemma42` |
-| Lemma A.1 | 1125 | `condExp_eq_condDistrib` |
-| Corollary A.1 | 1125 | `condExp_obs_eq_Yop` |
-| Lemma A.3 | 1126 | `exists_perturbation_mem_theta0` |
-| Theorem 4.1, ⇐ (sufficiency) | 1108 | `theorem41_if` |
-| Theorem 4.1, ⇒ (necessity) | 1108 | `theorem41_only_if` |
-| Theorem 4.1 (iff) | 1108 | `theorem41` |
+| Paper object | Page | Lean name | Proved |
+|---|---|---|---|
+| unobservable space `(Y*, T*, Z, X)` | 1097 | `Unobs` | — |
+| observable space `(Y, T, Z, X)` | 1097 | `Obs` | — |
+| `T = T*(Z)`, `Y = Y*(T)` (Assumption 2.1(ii)) | 1098 | `obs` | — |
+| `P`, law of the observables | 1098 | `Q.map obs` | — |
+| Assumption 2.2 | 1098 | `MemTheta0` | — |
+| identified set `Θ₀` | 1098 | `Theta0` | — |
+| `λ_Q ≡ E_Q[ℓ(Y*, T*, X)]` (eq. 1) | 1098 | `lam` | — |
+| identification of `λ_{Q₀}` | 1098 | `Identified` | — |
+| `P_{Z\|X}` lifted to `(Y*, T*, X)` | 1106 | `liftKernel` | — |
+| operator `Y`, collapsed form (eq. 20) | 1109 | `Yop` | — |
+| equation (12) as a finite sum | 1106 | `Yop_eq_sum` | ✅ |
+| range `R` of `Y` | 1107 | `Rrange` | — |
+| `ℬ`, the span of pairings `⟨·, s⟩_Q` | 1108 | `pairingSum`, `AdmissibleData` | — |
+| `ℓ` in the `τ`-closure of `R` | 1108 | `InTauClosure` | — |
+| Lemma 4.1 (convexity) | 1105 | `theta0_convex` | ✅ |
+| Lemma 4.1 (dominating measure) | 1105 | `exists_dominating_mem_theta0` | ❌ statement only |
+| equation (53), domination mechanism | 1120 | `absolutelyContinuous_withDensity_of_ae_pos` | ✅ |
+| Lemma 4.2 | 1106 | `lemma42` | ✅ |
+| Lemma A.1 | 1125 | `condDistrib_eq_liftKernel` | ✅ |
+| Corollary A.1 / equation (13) | 1125 | `condExp_obs_eq_Yop` | ✅ |
+| equation (54) | 1120 | `chargeVanishes_of_annihilates_Rrange` | ✅ |
+| condition (76) | 1126 | `ChargeVanishes` | — |
+| Lemma A.3 | 1126 | `exists_perturbation_mem_theta0` | ❌ statement only |
+| Aliprantis–Border 5.80 | 1120 | `exists_dual_eq_zero_of_notMem_closed_submodule` | ✅ |
+| Aliprantis–Border 5.73 + 5.80, weak form | 1120 | `mem_weak_closure_iff` | ✅ |
+| Theorem 4.1, ⇐ (sufficiency) | 1108 | `theorem41_if` | ✅ |
+| Theorem 4.1, ⇒ (necessity) | 1108 | `theorem41_only_if` | ⚠️ modulo Lemma A.3 |
+| Theorem 4.1 (iff) | 1108 | `theorem41` | ⚠️ modulo Lemma A.3 |
 
 ## Status
 
@@ -80,13 +83,59 @@ Filled in as milestones land.
 |---|---|---|
 | M0 | Mathlib reconnaissance | done |
 | M1 | Setting, `Θ₀`, Lemma 4.1 convexity | done |
-| M2 | `Yop`, Lemma A.1, Corollary A.1 | not started |
-| M3 | Lemma 4.2 | not started |
-| M4 | Lemma 4.1 dominating half | not started |
-| M5 | Layer A separation core | not started |
-| M6 | Theorem 4.1 sufficiency | not started |
-| M7 | Lemma A.3 and Theorem 4.1 necessity | not started |
-| M8 | Anti-vacuity witnesses and crosswalk | not started |
+| M2 | `Yop`, Lemma A.1, Corollary A.1 | done |
+| M3 | Lemma 4.2 | done |
+| M4 | Lemma 4.1 dominating half | **partial** — equation (53) proved, construction not |
+| M5 | Layer A separation core | done |
+| M6 | Theorem 4.1 sufficiency | done |
+| M7 | Lemma A.3 and Theorem 4.1 necessity | **partial** — necessity proved modulo Lemma A.3 |
+| M8 | Anti-vacuity witnesses | done — `Sanity.lean` |
+
+### Anti-vacuity (`Sanity.lean`)
+
+`MemTheta0` has five conjuncts; if any were unsatisfiable, `Θ₀` would be empty and every
+result above would be vacuously true while still compiling. `Sanity.lean` rules this out
+with concrete Dirac witnesses, all proved with standard axioms:
+
+| Result | Content |
+|---|---|
+| `theta0_nonempty_example` | `Θ₀` is nonempty — all five clauses are jointly satisfiable |
+| `theta0_two_distinct_example` | `Θ₀` contains **two distinct** measures |
+| `not_identified_example` | `Identified` **fails** for `ℓ(Y*, T*, X) = Y*(1)` |
+| `identified_example` | `Identified` holds for `ℓ = 1` |
+
+The last two are the ones that matter. The two witnesses are observationally equivalent —
+they induce the same law of `(Y, T, Z, X)` — but differ in the unrealized potential outcome
+`Y*(1)`, which is never observed because both types are never-takers. So identification
+genuinely fails for that parameter and genuinely holds for others, which is exactly the
+distinction Theorem 4.1 characterises. Without `not_identified_example`, `Identified` might
+have been true of every `ℓ`, making the sufficiency direction content-free.
+
+One limitation: the witnesses use a degenerate instrument (`Z` is a.s. constant and `P_{Z|X}`
+is a point mass). They establish non-vacuity of the definitions; they do not exercise
+instrument variation.
+
+### What is and is not established
+
+**Fully proved, standard axioms only** (`propext`, `Classical.choice`, `Quot.sound`):
+Lemma 4.1's convexity half, Lemma A.1, Corollary A.1, Lemma 4.2, equation (54), equation
+(53), the entire Layer A separation core, and **Theorem 4.1's sufficiency direction**.
+
+**Not proved — two `sorry`s remain**, both isolated so that nothing above depends on them:
+
+1. `exists_perturbation_mem_theta0` (**Lemma A.3**, p. 1126). This is the declared fallback
+   of the project plan. `theorem41_only_if` and the combined `theorem41` are proved *from*
+   it, so they carry `sorryAx`; the reduction of necessity to Lemma A.3 is itself complete
+   and machine-checked.
+2. `exists_dominating_mem_theta0` (**Lemma 4.1**, dominating half, p. 1105). Blocked by an
+   encoding limitation rather than a proof difficulty: the Cauchy argument of equations
+   (47)–(48) lives in the Banach space `𝐐` of Assumption 2.2(iii), while `Qcal` here is a
+   set of raw functions carrying no norm. Formalising it requires restating the density
+   clause of `MemTheta0` over `MeasureTheory.Lp`, which would change a definition that
+   already-proved results depend on. See the `Dominating.lean` docstring.
+
+Lemma 4.2 and Theorem 4.1's sufficiency direction take the domination property as an
+explicit hypothesis `hdom`, so gap (2) does not propagate into them.
 
 ## Faithfulness decisions
 
