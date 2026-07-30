@@ -55,7 +55,7 @@ theorem lemma42
   have hA1 :
       Q[fun s => kappa (obs ev po s) | MeasurableSpace.comap wproj inferInstance]
         =ᵐ[Q] fun s => ell (wproj s) :=
-    (condExp_obs_eq_Yop hev hpo hQ kappa hkappa).trans ((hdom Q hQ).ae_le hell)
+    (condExpOn_obs_eq_Yop hev hpo hQ kappa hkappa).trans ((hdom Q hQ).ae_le hell)
   have hint : Integrable (fun s => ell (wproj s)) Q := integrable_condExp.congr hA1
   constructor
   · exact hint

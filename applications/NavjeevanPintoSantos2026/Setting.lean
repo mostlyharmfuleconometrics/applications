@@ -1,4 +1,6 @@
-import Mathlib
+import Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue
+import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import Mathlib.Probability.Kernel.Composition.MeasureCompProd
 
 /-!
 # Navjeevan–Pinto–Santos (2026), Section 2 — the model
@@ -19,7 +21,8 @@ We follow that literally.
   Assumption 2.1(ii) made definitional.
 * `Theta0` — the identified set `Θ₀` of Assumption 2.2 (p. 1098).
 * `lam` — the parameter `λ_Q ≡ E_Q[ℓ(Y*, T*, X)]` of equation (1).
-* `Identified` — identification of `λ_{Q₀}`: `λ_Q` takes the same value on all of `Θ₀`.
+* `Identified` — well-defined identification of `λ_{Q₀}`: `ℓ` is integrable and `λ_Q`
+  takes the same value on all of `Θ₀`.
 
 ## Implementation notes
 
@@ -194,15 +197,27 @@ def Theta0
 noncomputable def lam (ell : Ys × Ts × X → ℝ) (Q : Measure (Unobs Ys Ts Z X)) : ℝ :=
   ∫ s, ell (wproj s) ∂Q
 
-/-- Identification of `λ_{Q₀}` (p. 1098): `λ_Q` takes the same value at every element of the
-identified set. -/
+/-- Assumption 4.1(i): `ℓ(Y*, T*, X)` is integrable under every law in the identified set. -/
+def IntegrableOnTheta
+    (μ : Measure (Unobs Ys Ts Z X)) (P : Measure (Obs T Z X))
+    (obsMap : Unobs Ys Ts Z X → Obs T Z X)
+    (PZX : Kernel X Z) (Qcal : Set (Unobs Ys Ts Z X → ℝ))
+    (ell : Ys × Ts × X → ℝ) : Prop :=
+  ∀ Q ∈ Theta0 μ P obsMap PZX Qcal, Integrable (fun s => ell (wproj s)) Q
+
+/-- Identification of `λ_{Q₀}` (p. 1098).
+
+The integrability clause is essential: Mathlib's Bochner integral is totalized to `0` for
+non-integrable functions, so equality of bare integrals would otherwise allow spurious
+"identification" through two undefined expectations. -/
 def Identified
     (μ : Measure (Unobs Ys Ts Z X)) (P : Measure (Obs T Z X))
     (obsMap : Unobs Ys Ts Z X → Obs T Z X)
     (PZX : Kernel X Z) (Qcal : Set (Unobs Ys Ts Z X → ℝ))
     (ell : Ys × Ts × X → ℝ) : Prop :=
-  ∀ Q₁ ∈ Theta0 μ P obsMap PZX Qcal, ∀ Q₂ ∈ Theta0 μ P obsMap PZX Qcal,
-    lam ell Q₁ = lam ell Q₂
+  IntegrableOnTheta μ P obsMap PZX Qcal ell ∧
+    ∀ Q₁ ∈ Theta0 μ P obsMap PZX Qcal, ∀ Q₂ ∈ Theta0 μ P obsMap PZX Qcal,
+      lam ell Q₁ = lam ell Q₂
 
 end IdentifiedSet
 

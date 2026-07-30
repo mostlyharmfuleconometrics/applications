@@ -17,6 +17,9 @@ walkthrough documents.
   regression-weight identities for simultaneous and one-at-a-time regression adjustment.
 - [`applications/multiple_treatments_regression_weights.md`](applications/multiple_treatments_regression_weights.md):
   detailed walkthrough of the multiple-treatment algebra.
+- [`applications/NavjeevanPintoSantos2026/`](applications/NavjeevanPintoSantos2026/):
+  a formalization of Navjeevan–Pinto–Santos (2026), including Lemmas 4.1 and 4.2
+  and the weak-topology identification theorem.
 
 PDF exports of the two notes are committed alongside the Markdown sources.
 
@@ -29,4 +32,3 @@ lake build
 
 The package imports Hansen as a Lake dependency from the `main` branch of
 `mostlyharmfuleconometrics/lean-hansen-econometrics`.
-

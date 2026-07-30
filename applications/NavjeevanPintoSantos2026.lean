@@ -1,4 +1,5 @@
 import applications.NavjeevanPintoSantos2026.Setting
+import applications.NavjeevanPintoSantos2026.Banach
 import applications.NavjeevanPintoSantos2026.Sanity
 import applications.NavjeevanPintoSantos2026.IdentifiedSet
 import applications.NavjeevanPintoSantos2026.Dominating
@@ -6,5 +7,7 @@ import applications.NavjeevanPintoSantos2026.Yop
 import applications.NavjeevanPintoSantos2026.Kernel
 import applications.NavjeevanPintoSantos2026.Lemma42
 import applications.NavjeevanPintoSantos2026.Separation
+import applications.NavjeevanPintoSantos2026.Tau
+import applications.NavjeevanPintoSantos2026.Scores
 import applications.NavjeevanPintoSantos2026.Perturbation
 import applications.NavjeevanPintoSantos2026.Theorem41

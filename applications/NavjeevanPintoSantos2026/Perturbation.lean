@@ -1,4 +1,6 @@
-import applications.NavjeevanPintoSantos2026.Lemma42
+import applications.NavjeevanPintoSantos2026.Scores
+import applications.NavjeevanPintoSantos2026.IdentifiedSet
+import Mathlib.MeasureTheory.Measure.Decomposition.IntegralRNDeriv
 
 /-!
 # Lemma A.3 — the perturbation construction
@@ -16,40 +18,28 @@ This is the engine of Theorem 4.1's necessity direction: given a functional in `
 annihilating `R` but not `ℓ`, it manufactures two elements of `Θ₀` whose `λ` values differ,
 contradicting identification.
 
-## Assumption 4.1(ii), stated without a norm
+## Assumption 4.1(ii)
 
 The paper's proof opens by invoking Assumption 4.1(ii) — some `dQ/dμ` lies in the *interior*
 of `𝒬` in the Banach space `𝐐` — and uses it to absorb the perturbation while keeping the
-density admissible. We do not model `𝐐`, so we take as a hypothesis exactly what interiority
-delivers: `AbsorbsPerturbation`, saying that a small enough multiple `η · h` of the specific
-perturbation `h` can be added to the base density while staying in `𝒬` and staying
-nonnegative. An interior point of `𝒬` has a `𝐐`-ball around it inside `𝒬`, and `‖·‖_𝐐`
-dominates `‖·‖_{μ,1}`, so this is precisely the content of Assumption 4.1(ii).
-
-This is the same device used in `Dominating.lean` for the Banach step of Lemma 4.1, and it
-keeps `MemTheta0` unchanged.
-
-The hypothesis is deliberately *density-level* only. It supplies membership in `𝒬` and
-nonnegativity; the measure-level content — that the perturbed measure is a probability
-measure, induces `P`, and satisfies conditional independence, i.e. equations (77)–(80) — is
-what this file has to prove, so the statement is not circular.
+density admissible.  `BanachDensityModel` and `HasInteriorDensity` state that assumption
+directly.  The proof below constructs `Qᵃ` from the interior law and the finite input
+collection, then obtains the admissible perturbation from an actual norm ball.
 
 ## Regularity of the multipliers
 
-The multipliers `s_j` are required to be measurable and bounded, which is what
-`s_j ∈ 𝒮_{Q_j} ⊆ L^∞(Q_{Y*T*X})` means on p. 1108. Both are genuinely needed rather than
-decorative. Without measurability, `∫ ℓ · s ∂Q` can be `0` by Bochner's convention while the
-charge is nonzero, breaking the `λ` identity. Without boundedness — more precisely without
-integrability of the score terms — `ChargeVanishes` can hold vacuously for the same reason
-while the perturbed measure has infinite total mass, breaking equations (77) and (78).
+`AdmissibleScore` follows the paper exactly: `s_j` is essentially bounded under the
+`(Y*,T*,X)` marginal of `Q_j`, and `s_j dQ_j/dμ` has a representative in `𝐐`.  In
+particular, the implementation neither chooses a globally bounded version nor assumes that
+the Radon–Nikodym density is bounded.
 -/
 
 namespace HansenEconometrics
 namespace Applications
 namespace NavjeevanPintoSantos2026
 
-open MeasureTheory ProbabilityTheory
-open scoped ENNReal MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory Topology
+open scoped ENNReal MeasureTheory ProbabilityTheory Topology
 
 section Perturbation
 
@@ -89,26 +79,9 @@ noncomputable def perturbedMeasure
     Measure (Unobs Ys Ts Z X) :=
   μ.withDensity fun s => ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s)
 
-/-- **Assumption 4.1(ii)**, stated without reference to a norm, for a *specific* perturbation.
-
-Interiority of `dQ^a/dμ` in `𝒬` says that a small enough multiple of an admissible
-perturbation can be added while remaining in `𝒬` and remaining nonnegative.
-
-The perturbation is a parameter rather than universally quantified over bounded functions.
-That is deliberate and matters: the perturbation arising in Lemma A.3 is
-`∑_j c_j s_j · dQ_j/dμ`, which is **not** bounded in general, because Radon–Nikodym
-densities need not be. What makes it admissible is the second clause of the paper's
-definition of `𝒮_Q` (p. 1108), `𝒮_Q ≡ {s ∈ L^∞(Q_{Y*T*X}) : s · dQ/dμ ∈ 𝐐}` — precisely the
-requirement that `s · dQ/dμ` lie in the Banach space. Quantifying over bounded `h` instead
-would be both unfaithful and unusable here. -/
-def AbsorbsPerturbation
-    (μ : Measure (Unobs Ys Ts Z X)) (Qcal : Set (Unobs Ys Ts Z X → ℝ))
-    (Qa : Measure (Unobs Ys Ts Z X)) (h : Unobs Ys Ts Z X → ℝ) : Prop :=
-  ∃ η : ℝ, 0 < η ∧ (fun s => densityOf μ Qa s + η * h s) ∈ Qcal
-    ∧ ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * h s
-
 variable {obsMap : Unobs Ys Ts Z X → Obs T Z X}
 
+omit [StandardBorelSpace Z] [Nonempty Z] in
 /-- The perturbed measure is absolutely continuous with respect to `μ`. -/
 theorem perturbedMeasure_ac
     (Qa : Measure (Unobs Ys Ts Z X))
@@ -116,49 +89,23 @@ theorem perturbedMeasure_ac
     perturbedMeasure μ Qa data η ≪ μ :=
   withDensity_absolutelyContinuous _ _
 
-private theorem measurable_perturbationDensity
-    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
-    (hdmeas : ∀ p ∈ data, Measurable p.2.1) :
-    Measurable (perturbationDensity μ data) := by
-  induction data with
-  | nil =>
-      change Measurable fun _ => 0
-      fun_prop
-  | cons p data ih =>
-      have hp : Measurable p.2.1 := hdmeas p (by simp)
-      have hdata : ∀ q ∈ data, Measurable q.2.1 := by
-        intro q hq
-        exact hdmeas q (by simp [hq])
-      simpa only [perturbationDensity, List.map_cons, List.sum_cons] using
-        (measurable_const.mul (hp.comp measurable_wproj)).mul
-          (Measure.measurable_rnDeriv p.2.2 μ).ennreal_toReal |>.add (ih hdata)
-
+omit [StandardBorelSpace Z] [Nonempty Z] in
 private theorem integrable_perturbationDensity [SigmaFinite μ]
     (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
-    (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
-    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
-    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C) :
+    (hdint : ∀ p ∈ data,
+      Integrable (fun s => p.2.1 (wproj s) * densityOf μ p.2.2 s) μ) :
     Integrable (perturbationDensity μ data) μ := by
   induction data with
   | nil =>
       change Integrable (fun _ => 0) μ
-      simpa using (integrable_const (μ := μ) (0 : ℝ))
+      exact integrable_zero _ _ _
   | cons p data ih =>
       have hp_mem : p ∈ p :: data := by simp
       have htail {q} (hq : q ∈ data) : q ∈ p :: data := by simp [hq]
-      letI : IsProbabilityMeasure p.2.2 := hdprob p hp_mem
-      obtain ⟨C, hC⟩ := hdbdd p hp_mem
-      have hbound : ∀ᵐ s ∂μ, ‖p.2.1 (wproj s)‖ ≤ C := by
-        filter_upwards [] with s
-        simpa only [Real.norm_eq_abs] using hC (wproj s)
       have hhead : Integrable
           (fun s => p.1 * p.2.1 (wproj s) * densityOf μ p.2.2 s) μ := by
-        simpa only [mul_assoc] using
-          (Measure.integrable_toReal_rnDeriv.bdd_mul
-            ((hdmeas p hp_mem).comp measurable_wproj).aestronglyMeasurable hbound).const_mul
-            p.1
-      have htail_int := ih (fun q hq => hdprob q (htail hq))
-        (fun q hq => hdmeas q (htail hq)) (fun q hq => hdbdd q (htail hq))
+        simpa only [mul_assoc] using (hdint p hp_mem).const_mul p.1
+      have htail_int := ih (fun q hq => hdint q (htail hq))
       have hdensity_cons : perturbationDensity μ (p :: data) = fun s =>
           p.1 * p.2.1 (wproj s) * densityOf μ p.2.2 s
             + perturbationDensity μ data s := by
@@ -167,33 +114,185 @@ private theorem integrable_perturbationDensity [SigmaFinite μ]
       rw [hdensity_cons]
       exact hhead.add htail_int
 
+omit [StandardBorelSpace Z] [Nonempty Z] in
+private theorem exists_perturbation_rep
+    {QSpace : Type*} [NormedAddCommGroup QSpace] [NormedSpace ℝ QSpace]
+    [CompleteSpace QSpace]
+    (model : BanachDensityModel (QSpace := QSpace) μ Qcal)
+    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
+    (hscore : ∀ p ∈ data, AdmissibleScore model p.2.2 p.2.1) :
+    ∃ qh : QSpace, perturbationDensity μ data =ᵐ[μ] fun x => model.toL1 qh x := by
+  induction data with
+  | nil =>
+      refine ⟨0, ?_⟩
+      have hzero := Lp.coeFn_zero (α := Unobs Ys Ts Z X) (E := ℝ) (p := (1 : ℝ≥0∞))
+        (μ := μ)
+      filter_upwards [hzero] with x hx
+      simpa [perturbationDensity] using hx.symm
+  | cons p data ih =>
+      have hp_mem : p ∈ p :: data := by simp
+      have htail {q} (hq : q ∈ data) : q ∈ p :: data := by simp [hq]
+      obtain ⟨qh, hqh⟩ := ih (fun q hq => hscore q (htail hq))
+      have hp := (hscore p hp_mem).represents
+      refine ⟨p.1 • (hscore p hp_mem).rep + qh, ?_⟩
+      have hsmul := Lp.coeFn_smul p.1 (model.toL1 (hscore p hp_mem).rep)
+      have hadd := Lp.coeFn_add
+        (p.1 • model.toL1 (hscore p hp_mem).rep) (model.toL1 qh)
+      filter_upwards [hp, hqh, hsmul, hadd] with x hpx hqhx hsmulx haddx
+      simp only [perturbationDensity, List.map_cons, List.sum_cons, Pi.add_apply,
+        Pi.smul_apply, smul_eq_mul] at hsmulx haddx ⊢
+      rw [map_add, map_smul, haddx, hsmulx, ← hpx, ← hqhx]
+      simp only [perturbationDensity, mul_assoc]
+
+omit [StandardBorelSpace Z] [Nonempty Z] in
+private theorem exists_supporting_measure
+    {QSpace : Type*} [NormedAddCommGroup QSpace] [NormedSpace ℝ QSpace]
+    [CompleteSpace QSpace]
+    [SigmaFinite μ] [IsProbabilityMeasure P]
+    (hobs : Measurable obsMap)
+    (model : BanachDensityModel (QSpace := QSpace) μ Qcal)
+    {Qi : Measure (Unobs Ys Ts Z X)}
+    (hQi : Qi ∈ Theta0 μ P obsMap PZX Qcal)
+    {qi : QSpace} (hqi : qi ∈ interior model.admissible)
+    (hdi : densityOf μ Qi =ᵐ[μ] fun x => model.toL1 qi x)
+    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
+    (hdata : ∀ p ∈ data,
+      p.2.2 ∈ Theta0 μ P obsMap PZX Qcal ∧ AdmissibleScore model p.2.2 p.2.1) :
+    ∃ Qa q,
+      Qa ∈ Theta0 μ P obsMap PZX Qcal ∧
+      q ∈ interior model.admissible ∧
+      densityOf μ Qa =ᵐ[μ] (fun x => model.toL1 q x) ∧
+      ∃ δ : ℝ, 0 < δ ∧ ∀ η : ℝ, |η| < δ →
+        ∀ᵐ x ∂μ, 0 ≤ densityOf μ Qa x + η * perturbationDensity μ data x := by
+  induction data with
+  | nil =>
+      refine ⟨Qi, qi, hQi, hqi, hdi, 1, by norm_num, ?_⟩
+      intro η _
+      filter_upwards [] with x
+      simp [perturbationDensity, densityOf]
+  | cons p data ih =>
+      have hp_mem : p ∈ p :: data := by simp
+      have htail {q} (hq : q ∈ data) : q ∈ p :: data := by simp [hq]
+      obtain ⟨Qt, qt, hQt, hqt, hdt, δt, hδt, hpost⟩ :=
+        ih (fun q hq => hdata q (htail hq))
+      letI : IsProbabilityMeasure Qt := hQt.isProb
+      have hpdata := hdata p hp_mem
+      obtain ⟨qp, hqp, hdp⟩ := model.exists_density_rep_ae hpdata.1
+      letI : IsProbabilityMeasure p.2.2 := hpdata.1.isProb
+      obtain ⟨C, hC, hbound⟩ := hpdata.2.exists_ae_bound
+      let Qa : Measure (Unobs Ys Ts Z X) :=
+        ENNReal.ofReal (1 / 2 : ℝ) • Qt + ENNReal.ofReal (1 / 2 : ℝ) • p.2.2
+      let q : QSpace := (1 / 2 : ℝ) • qt + (1 / 2 : ℝ) • qp
+      have hQa : Qa ∈ Theta0 μ P obsMap PZX Qcal := by
+        exact theta0_convex hobs model.convex_Qcal hQt hpdata.1
+          (by norm_num) (by norm_num) (by norm_num)
+      have hq : q ∈ interior model.admissible := by
+        exact model.convex_admissible.combo_interior_self_mem_interior hqt hqp
+          (by norm_num) (by norm_num) (by norm_num)
+      have hdQa : densityOf μ Qa =ᵐ[μ] fun x => model.toL1 q x := by
+        have hmix := densityOf_convex_mix (μ := μ) Qt p.2.2
+          (a := (1 / 2 : ℝ)) (b := (1 / 2 : ℝ)) (by norm_num) (by norm_num)
+        have hsmul_t := Lp.coeFn_smul (1 / 2 : ℝ) (model.toL1 qt)
+        have hsmul_p := Lp.coeFn_smul (1 / 2 : ℝ) (model.toL1 qp)
+        have hadd := Lp.coeFn_add
+          ((1 / 2 : ℝ) • model.toL1 qt) ((1 / 2 : ℝ) • model.toL1 qp)
+        filter_upwards [hmix, hdt, hdp, hsmul_t, hsmul_p, hadd]
+          with x hmixx hdtx hdpx hst hsp ha
+        simp only [Qa, q, Pi.add_apply, Pi.smul_apply, smul_eq_mul] at hmixx hst hsp ha ⊢
+        rw [hmixx, map_add, map_smul, map_smul, ha, hst, hsp, ← hdtx, ← hdpx]
+      let A : ℝ := |p.1| * C
+      let δp : ℝ := 1 / (2 * (A + 1))
+      have hA : 0 ≤ A := mul_nonneg (abs_nonneg _) (le_of_lt hC)
+      have hδp : 0 < δp := by
+        dsimp only [δp]
+        positivity
+      let δ : ℝ := min (δt / 2) δp
+      have hδ : 0 < δ := by
+        dsimp only [δ]
+        exact lt_min (by positivity) hδp
+      refine ⟨Qa, q, hQa, hq, hdQa, δ, hδ, ?_⟩
+      intro η hη
+      have hηt : |2 * η| < δt := by
+        have hlt : |η| < δt / 2 := lt_of_lt_of_le hη (min_le_left _ _)
+        rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+        linarith
+      have hηp : |η| < δp := lt_of_lt_of_le hη (min_le_right _ _)
+      have hpostη := hpost (2 * η) hηt
+      have hmix := densityOf_convex_mix (μ := μ) Qt p.2.2
+        (a := (1 / 2 : ℝ)) (b := (1 / 2 : ℝ)) (by norm_num) (by norm_num)
+      filter_upwards [hpostη, hmix, hbound] with x htx hmixx hbx
+      simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul] at hmixx
+      have hpnonneg :
+          0 ≤ (1 / 2 : ℝ) * densityOf μ p.2.2 x +
+            η * (p.1 * p.2.1 (wproj x) * densityOf μ p.2.2 x) := by
+        by_cases hdx : densityOf μ p.2.2 x = 0
+        · simp [hdx]
+        · have hsle := hbx hdx
+          have hscore :
+              |η * p.1 * p.2.1 (wproj x)| < (1 / 2 : ℝ) := by
+              calc
+                |η * p.1 * p.2.1 (wproj x)| =
+                    |η| * (|p.1| * |p.2.1 (wproj x)|) := by
+                      rw [abs_mul, abs_mul]
+                      ring
+                _ ≤ |η| * A := by
+                      apply mul_le_mul_of_nonneg_left _ (abs_nonneg η)
+                      dsimp only [A]
+                      exact mul_le_mul_of_nonneg_left hsle (abs_nonneg p.1)
+                _ ≤ |η| * (A + 1) := by
+                      apply mul_le_mul_of_nonneg_left _ (abs_nonneg η)
+                      linarith
+                _ < δp * (A + 1) := by
+                      exact mul_lt_mul_of_pos_right hηp (by linarith)
+                _ = (1 / 2 : ℝ) := by
+                      dsimp only [δp]
+                      field_simp
+          have hcoef : -(1 / 2 : ℝ) <
+              η * p.1 * p.2.1 (wproj x) :=
+            (abs_lt.mp hscore).1
+          have hdnonneg : 0 ≤ densityOf μ p.2.2 x := by
+            exact ENNReal.toReal_nonneg
+          nlinarith
+      calc
+        densityOf μ Qa x + η * perturbationDensity μ (p :: data) x =
+            (1 / 2 : ℝ) *
+                (densityOf μ Qt x + (2 * η) * perturbationDensity μ data x) +
+              ((1 / 2 : ℝ) * densityOf μ p.2.2 x +
+                η * (p.1 * p.2.1 (wproj x) * densityOf μ p.2.2 x)) := by
+                  rw [hmixx]
+                  simp only [perturbationDensity, List.map_cons, List.sum_cons]
+                  ring
+        _ ≥ 0 := add_nonneg (mul_nonneg (by norm_num) htx) hpnonneg
+
+omit [StandardBorelSpace Z] [Nonempty Z] in
 private theorem integral_compProd_rectangle
     {Q : Measure (Unobs Ys Ts Z X)} [IsFiniteMeasure Q]
     (B : Set (Ys × Ts × X)) (hB : MeasurableSet B) (C : Set Z) (hC : MeasurableSet C)
-    (r : Ys × Ts × X → ℝ) (hrmeas : Measurable r) (hrbdd : ∃ D, ∀ w, |r w| ≤ D) :
+    (r : Ys × Ts × X → ℝ)
+    (hrint : Integrable r (Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X))) :
     ∫ q, B.indicator (fun _ => (1 : ℝ)) q.1 * C.indicator (fun _ => (1 : ℝ)) q.2
         * r q.1 ∂((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X))
           ⊗ₘ liftKernel PZX) =
       ∫ s, B.indicator (fun w => ((liftKernel PZX) w).real C) (wproj s) * r (wproj s) ∂Q := by
   let f : (Ys × Ts × X) × Z → ℝ := fun q =>
     B.indicator (fun _ => 1) q.1 * C.indicator (fun _ => 1) q.2 * r q.1
-  have hfmeas : Measurable f :=
-    (((measurable_const.indicator hB).comp measurable_fst).mul
-      ((measurable_const.indicator hC).comp measurable_snd)).mul (hrmeas.comp measurable_fst)
-  obtain ⟨D, hD⟩ := hrbdd
-  have hfbound : ∀ q, |f q| ≤ D := by
-    intro q
-    have hDnonneg : 0 ≤ D := (abs_nonneg (r q.1)).trans (hD q.1)
-    by_cases hqB : q.1 ∈ B <;> by_cases hqC : q.2 ∈ C <;>
-      simp [f, hqB, hqC, hD, hDnonneg]
+  have hrfst : Integrable (fun q : (Ys × Ts × X) × Z => r q.1)
+      ((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX) := by
+    have hrmap : Integrable r
+        (((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ
+          liftKernel PZX).map Prod.fst) := by
+      change Integrable r
+        (((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ
+          liftKernel PZX).fst)
+      rw [Measure.fst_compProd]
+      exact hrint
+    exact hrmap.comp_measurable measurable_fst
   have hfint : Integrable f
       ((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX) := by
-    simpa only [mul_one] using
-      (integrable_const (μ :=
-          (Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
-        (1 : ℝ)).bdd_mul
-        hfmeas.aestronglyMeasurable (ae_of_all _ fun q => by
-          simpa only [Real.norm_eq_abs] using hfbound q)
+    apply (hrfst.indicator (hB.prod hC)).congr
+    filter_upwards [] with q
+    by_cases hqB : q.1 ∈ B <;> by_cases hqC : q.2 ∈ C <;>
+      simp [f, hqB, hqC]
   rw [show (∫ q, B.indicator (fun _ => (1 : ℝ)) q.1 *
       C.indicator (fun _ => (1 : ℝ)) q.2 * r q.1
         ∂((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)) =
@@ -213,32 +312,43 @@ private theorem integral_compProd_rectangle
       rw [hcint]
     · simp only [f, Set.indicator_of_notMem hw, zero_mul, integral_zero]
   simp_rw [hinner]
-  exact integral_map measurable_wproj.aemeasurable
-    (((((liftKernel PZX).measurable_coe hC).ennreal_toReal.indicator hB).mul
-      hrmeas).aestronglyMeasurable)
+  have hfactor : Measurable fun w : Ys × Ts × X =>
+      B.indicator (fun u => ((liftKernel PZX) u).real C) w :=
+    ((liftKernel PZX).measurable_coe hC).ennreal_toReal.indicator hB
+  have hfactor_bound :
+      ∀ᵐ w ∂Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X),
+        ‖B.indicator (fun u => ((liftKernel PZX) u).real C) w‖ ≤ 1 := by
+    filter_upwards [] with w
+    by_cases hs : w ∈ B
+    · simp only [Set.indicator_of_mem hs, Real.norm_eq_abs, abs_of_nonneg measureReal_nonneg]
+      exact measureReal_le_one
+    · simp [hs]
+  have hright : Integrable
+      (fun w : Ys × Ts × X =>
+        B.indicator (fun u => ((liftKernel PZX) u).real C) w * r w)
+      (Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) := by
+    simpa only [mul_comm] using
+      hrint.mul_bdd hfactor.aestronglyMeasurable hfactor_bound
+  exact integral_map measurable_wproj.aemeasurable hright.aestronglyMeasurable
 
+omit [StandardBorelSpace Z] [Nonempty Z] in
 private theorem integral_perturbedMeasure [SigmaFinite μ]
     {Qa : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Qa] (hQaac : Qa ≪ μ)
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
     (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
     (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
-    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
-    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
+    (hdint : ∀ p ∈ data,
+      Integrable (fun s => p.2.1 (wproj s) * densityOf μ p.2.2 s) μ)
     {η : ℝ}
     (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s)
-    (F : Unobs Ys Ts Z X → ℝ) (hFmeas : Measurable F)
-    (hFbdd : ∃ C, ∀ s, |F s| ≤ C) :
+    (F : Unobs Ys Ts Z X → ℝ) (hFQa : Integrable F Qa)
+    (hdFint : ∀ p ∈ data,
+      Integrable (fun s => F s * p.2.1 (wproj s)) p.2.2) :
     ∫ s, F s ∂perturbedMeasure μ Qa data η = ∫ s, F s ∂Qa
       + η * (data.map fun p =>
         p.1 * ∫ s, F s * p.2.1 (wproj s) ∂p.2.2).sum := by
-  obtain ⟨CF, hCF⟩ := hFbdd
-  have hF_bound : ∀ᵐ s ∂μ, ‖F s‖ ≤ CF := by
-    filter_upwards [] with s
-    simpa only [Real.norm_eq_abs] using hCF s
-  have hQa_density_int : Integrable (densityOf μ Qa) μ :=
-    Measure.integrable_toReal_rnDeriv
   have hQa_term_int : Integrable (fun s => densityOf μ Qa s * F s) μ :=
-    hQa_density_int.mul_bdd hFmeas.aestronglyMeasurable hF_bound
+    (integrable_toReal_rnDeriv_mul_iff hQaac).2 hFQa
   have hQa_integral :
       ∫ s, densityOf μ Qa s * F s ∂μ = ∫ s, F s ∂Qa := by
     simpa only [densityOf] using integral_toReal_rnDeriv_mul hQaac
@@ -246,39 +356,30 @@ private theorem integral_perturbedMeasure [SigmaFinite μ]
       ∀ (l : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))),
         (∀ p ∈ l, p.2.2 ≪ μ) →
         (∀ p ∈ l, IsProbabilityMeasure p.2.2) →
-        (∀ p ∈ l, Measurable p.2.1) →
-        (∀ p ∈ l, ∃ C, ∀ w, |p.2.1 w| ≤ C) →
+        (∀ p ∈ l, Integrable (fun s => F s * p.2.1 (wproj s)) p.2.2) →
         Integrable (fun s => F s * perturbationDensity μ l s) μ ∧
           ∫ s, F s * perturbationDensity μ l s ∂μ =
             (l.map fun p =>
               p.1 * ∫ s, F s * p.2.1 (wproj s) ∂p.2.2).sum := by
-    intro l hlac hlprob hlmeas hlbdd
+    intro l hlac hlprob hlFint
     induction l with
     | nil => simp [perturbationDensity]
     | cons p l ih =>
         have hp_mem : p ∈ p :: l := by simp
         have hl_mem {q} (hq : q ∈ l) : q ∈ p :: l := by simp [hq]
         letI : IsProbabilityMeasure p.2.2 := hlprob p hp_mem
-        obtain ⟨Cp, hCp⟩ := hlbdd p hp_mem
-        have hp_bound : ∀ᵐ s ∂μ, ‖p.2.1 (wproj s)‖ ≤ Cp := by
-          filter_upwards [] with s
-          simpa only [Real.norm_eq_abs] using hCp (wproj s)
-        have hp_density_int : Integrable (densityOf μ p.2.2) μ :=
-          Measure.integrable_toReal_rnDeriv
-        have hp_score_density_int :
-            Integrable (fun s => p.2.1 (wproj s) * densityOf μ p.2.2 s) μ :=
-          hp_density_int.bdd_mul
-            ((hlmeas p hp_mem).comp measurable_wproj).aestronglyMeasurable hp_bound
+        have hp_weighted_int :
+            Integrable (fun s => densityOf μ p.2.2 s *
+              (F s * p.2.1 (wproj s))) μ :=
+          (integrable_toReal_rnDeriv_mul_iff (hlac p hp_mem)).2 (hlFint p hp_mem)
         have hp_term_int : Integrable
             (fun s => F s * (p.1 * p.2.1 (wproj s) * densityOf μ p.2.2 s)) μ := by
           simpa only [mul_assoc, mul_left_comm, mul_comm] using
-            (hp_score_density_int.mul_bdd hFmeas.aestronglyMeasurable hF_bound).const_mul
-              p.1
+            hp_weighted_int.const_mul p.1
         obtain ⟨hl_term_int, hl_integral⟩ :=
           ih (fun q hq => hlac q (hl_mem hq))
             (fun q hq => hlprob q (hl_mem hq))
-            (fun q hq => hlmeas q (hl_mem hq))
-            (fun q hq => hlbdd q (hl_mem hq))
+            (fun q hq => hlFint q (hl_mem hq))
         have hp_integral :
             ∫ s, F s * (p.1 * p.2.1 (wproj s) * densityOf μ p.2.2 s) ∂μ =
               p.1 * ∫ s, F s * p.2.1 (wproj s) ∂p.2.2 := by
@@ -308,13 +409,14 @@ private theorem integral_perturbedMeasure [SigmaFinite μ]
           simp only [mul_add]
           rw [integral_add hp_term_int hl_term_int, hp_integral, hl_integral]
           simp
-  obtain ⟨hpert_int, hpert_integral⟩ := hpert data hdac hdprob hdmeas hdbdd
-  have hdensity_meas : Measurable fun s =>
-      ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s) :=
-    ((Measure.measurable_rnDeriv Qa μ).ennreal_toReal.add
-      (measurable_const.mul (measurable_perturbationDensity data hdmeas))).ennreal_ofReal
+  obtain ⟨hpert_int, hpert_integral⟩ := hpert data hdac hdprob hdFint
+  have hpert_density_int := integrable_perturbationDensity (μ := μ) data hdint
+  have hdensity_meas : AEMeasurable (fun s =>
+      ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s)) μ :=
+    ((Measure.measurable_rnDeriv Qa μ).ennreal_toReal.aemeasurable.add
+      (hpert_density_int.aestronglyMeasurable.aemeasurable.const_mul η)).ennreal_ofReal
   rw [perturbedMeasure,
-    integral_withDensity_eq_integral_toReal_smul hdensity_meas (by simp) F]
+    integral_withDensity_eq_integral_toReal_smul₀ hdensity_meas (by simp) F]
   simp only [smul_eq_mul]
   have hdensity_ae : (fun s =>
       (ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s)).toReal * F s)
@@ -326,6 +428,7 @@ private theorem integral_perturbedMeasure [SigmaFinite μ]
   rw [integral_congr_ae hdensity_ae, integral_add hQa_term_int (hpert_int.const_mul η),
     hQa_integral, integral_const_mul, hpert_integral]
 
+omit [StandardBorelSpace Z] [Nonempty Z] in
 /-- **Equation (77)** (p. 1127): the perturbed measure is a probability measure.
 
 Total mass is preserved because the charge integrates to zero against the constant function,
@@ -335,8 +438,11 @@ theorem perturbedMeasure_isProbability [SigmaFinite μ] [IsProbabilityMeasure P]
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
     (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
     (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
-    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
-    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
+    (hdint : ∀ p ∈ data,
+      Integrable (fun s => p.2.1 (wproj s) * densityOf μ p.2.2 s) μ)
+    (hdscore : ∀ p ∈ data,
+      Integrable p.2.1
+        (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)))
     (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
     (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
     IsProbabilityMeasure (perturbedMeasure μ Qa data η) := by
@@ -344,11 +450,14 @@ theorem perturbedMeasure_isProbability [SigmaFinite μ] [IsProbabilityMeasure P]
   have hcharge : (data.map fun p =>
       p.1 * ∫ s, p.2.1 (wproj s) ∂p.2.2).sum = 0 := by
     simpa only [one_mul] using hvanish (fun _ => 1) (integrable_const 1)
-  have hbridge := integral_perturbedMeasure hQaac hdac hdprob hdmeas hdbdd hnonneg
-    (fun _ => 1) measurable_const ⟨1, by simp⟩
+  have hbridge := integral_perturbedMeasure hQaac hdac hdprob hdint hnonneg
+    (fun _ => 1) (integrable_const 1) (fun p hp => by
+      simpa only [one_mul] using
+        (hdscore p hp).comp_measurable measurable_wproj)
   simpa only [integral_const, smul_eq_mul, mul_one, probReal_univ, one_mul, hcharge,
     mul_zero, add_zero] using hbridge
 
+omit [StandardBorelSpace Z] [Nonempty Z] in
 /-- **Equation (78)** (p. 1127): the perturbed measure induces the same law of observables.
 
 This is where condition (76) does its work: the perturbation contributes zero to the
@@ -360,13 +469,16 @@ theorem perturbedMeasure_induces [SigmaFinite μ] [IsProbabilityMeasure P]
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
     (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
     (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
-    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
-    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
+    (hdint : ∀ p ∈ data,
+      Integrable (fun s => p.2.1 (wproj s) * densityOf μ p.2.2 s) μ)
+    (hdscore : ∀ p ∈ data,
+      Integrable p.2.1
+        (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)))
     (hvanish : ChargeVanishes P obsMap data) {η : ℝ}
     (hnonneg : ∀ᵐ s ∂μ, 0 ≤ densityOf μ Qa s + η * perturbationDensity μ data s) :
     (perturbedMeasure μ Qa data η).map obsMap = P := by
   letI : IsProbabilityMeasure (perturbedMeasure μ Qa data η) :=
-    perturbedMeasure_isProbability hQaac hdac hdprob hdmeas hdbdd hvanish hnonneg
+    perturbedMeasure_isProbability hQaac hdac hdprob hdint hdscore hvanish hnonneg
   ext A hA
   rw [← hQamap]
   apply (ENNReal.toReal_eq_toReal_iff' (measure_ne_top _ _) (measure_ne_top _ _)).mp
@@ -374,10 +486,22 @@ theorem perturbedMeasure_induces [SigmaFinite μ] [IsProbabilityMeasure P]
   have hgmeas : Measurable g := measurable_const.indicator hA
   have hgint : Integrable g P := (integrable_const 1).indicator hA
   have hcharge := hvanish g hgint
-  have hbridge := integral_perturbedMeasure hQaac hdac hdprob hdmeas hdbdd hnonneg
-    (fun s => g (obsMap s)) (hgmeas.comp hobs) ⟨1, by
-      intro s
-      by_cases hs : obsMap s ∈ A <;> simp [g, hs]⟩
+  have hgQa : Integrable (fun s => g (obsMap s)) Qa := by
+    have hgmap : Integrable g (Qa.map obsMap) := by
+      rw [hQamap]
+      exact hgint
+    exact hgmap.comp_measurable hobs
+  have hdgscore : ∀ p ∈ data,
+      Integrable (fun s => g (obsMap s) * p.2.1 (wproj s)) p.2.2 := by
+    intro p hp
+    have hsint := (hdscore p hp).comp_measurable measurable_wproj
+    have hgbound : ∀ᵐ s ∂p.2.2, ‖g (obsMap s)‖ ≤ 1 := by
+      filter_upwards [] with s
+      by_cases hs : obsMap s ∈ A <;> simp [g, hs]
+    simpa only [mul_comm] using
+      hsint.mul_bdd (hgmeas.comp hobs).aestronglyMeasurable hgbound
+  have hbridge := integral_perturbedMeasure hQaac hdac hdprob hdint hnonneg
+    (fun s => g (obsMap s)) hgQa hdgscore
   have hmap_integral (Q : Measure (Unobs Ys Ts Z X)) [IsFiniteMeasure Q] :
       ∫ s, g (obsMap s) ∂Q = (Q.map obsMap).real A := by
     calc
@@ -387,6 +511,7 @@ theorem perturbedMeasure_induces [SigmaFinite μ] [IsProbabilityMeasure P]
   rw [← Measure.real_def, ← Measure.real_def, ← hmap_integral, ← hmap_integral]
   simpa only [hcharge, mul_zero, add_zero] using hbridge
 
+omit [StandardBorelSpace Z] [Nonempty Z] in
 /-- **Equations (79)–(80)** (p. 1127): conditional independence survives the perturbation. -/
 theorem perturbedMeasure_condIndep [SigmaFinite μ]
     {Qa : Measure (Unobs Ys Ts Z X)} [IsProbabilityMeasure Qa] (hQaac : Qa ≪ μ)
@@ -395,8 +520,11 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
     {data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X))}
     (hdac : ∀ p ∈ data, p.2.2 ≪ μ)
     (hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2)
-    (hdmeas : ∀ p ∈ data, Measurable p.2.1)
-    (hdbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
+    (hdint : ∀ p ∈ data,
+      Integrable (fun s => p.2.1 (wproj s) * densityOf μ p.2.2 s) μ)
+    (hdscore : ∀ p ∈ data,
+      Integrable p.2.1
+        (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)))
     (hdata : ∀ p ∈ data, p.2.2.map (fun s => (wproj s, zproj s))
       = (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
     {η : ℝ}
@@ -408,7 +536,7 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
     fun s => (wproj s, zproj s)
   have hpairMap : Measurable pairMap := measurable_wproj.prodMk measurable_zproj
   let Qpert := perturbedMeasure μ Qa data η
-  have hpert_int := integrable_perturbationDensity (μ := μ) data hdprob hdmeas hdbdd
+  have hpert_int := integrable_perturbationDensity (μ := μ) data hdint
   have hdensity_int : Integrable
       (fun s => densityOf μ Qa s + η * perturbationDensity μ data s) μ :=
     Measure.integrable_toReal_rnDeriv.add (hpert_int.const_mul η)
@@ -444,38 +572,61 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
     have hci_integral (Q : Measure (Unobs Ys Ts Z X)) [IsProbabilityMeasure Q]
         (hci : Q.map pairMap =
           (Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX)
-        (r : Ys × Ts × X → ℝ) (hrmeas : Measurable r)
-        (hrbdd : ∃ D, ∀ w, |r w| ≤ D) :
+        (r : Ys × Ts × X → ℝ)
+        (hrint : Integrable r
+          (Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X))) :
         ∫ s, Fpair s * r (wproj s) ∂Q =
           ∫ s, Fkernel s * r (wproj s) ∂Q := by
-      have hprod_meas : Measurable fun q : (Ys × Ts × X) × Z =>
-          B.indicator (fun _ => (1 : ℝ)) q.1 * C.indicator (fun _ => (1 : ℝ)) q.2
-            * r q.1 :=
-        (((measurable_const.indicator hB).comp measurable_fst).mul
-          ((measurable_const.indicator hC).comp measurable_snd)).mul
-            (hrmeas.comp measurable_fst)
+      have hrfst : Integrable
+          (fun q : (Ys × Ts × X) × Z => r q.1)
+          ((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX) := by
+        have hrmap : Integrable r
+            ((((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ
+              liftKernel PZX)).map Prod.fst) := by
+          change Integrable r
+            (((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ
+              liftKernel PZX).fst)
+          rw [Measure.fst_compProd]
+          exact hrint
+        exact hrmap.comp_measurable measurable_fst
+      have hpair_prod : Integrable
+          (fun q : (Ys × Ts × X) × Z =>
+            B.indicator (fun _ => (1 : ℝ)) q.1 *
+              C.indicator (fun _ => (1 : ℝ)) q.2 * r q.1)
+          ((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX) := by
+        apply (hrfst.indicator (hB.prod hC)).congr
+        filter_upwards [] with q
+        by_cases hqB : q.1 ∈ B <;> by_cases hqC : q.2 ∈ C <;>
+          simp [hqB, hqC]
+      have hpair_int : Integrable
+          (fun q : (Ys × Ts × X) × Z =>
+            B.indicator (fun _ => (1 : ℝ)) q.1 *
+              C.indicator (fun _ => (1 : ℝ)) q.2 * r q.1)
+          (Q.map pairMap) := by
+        rw [hci]
+        exact hpair_prod
       calc
         _ = ∫ q, B.indicator (fun _ => (1 : ℝ)) q.1 *
               C.indicator (fun _ => (1 : ℝ)) q.2 * r q.1 ∂Q.map pairMap := by
             symm
-            exact integral_map hpairMap.aemeasurable hprod_meas.aestronglyMeasurable
+            exact integral_map hpairMap.aemeasurable hpair_int.aestronglyMeasurable
         _ = ∫ q, B.indicator (fun _ => (1 : ℝ)) q.1 *
               C.indicator (fun _ => (1 : ℝ)) q.2 * r q.1
                 ∂((Q.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X))
                   ⊗ₘ liftKernel PZX) := by rw [hci]
         _ = _ := by
           simpa only [Fkernel] using
-            integral_compProd_rectangle B hB C hC r hrmeas hrbdd
+            integral_compProd_rectangle B hB C hC r hrint
     have hQa_integral : ∫ s, Fpair s ∂Qa = ∫ s, Fkernel s ∂Qa := by
       simpa only [mul_one] using
         hci_integral Qa (by simpa only [pairMap] using hQaci) (fun _ => 1)
-          measurable_const ⟨1, by simp⟩
+          (integrable_const 1)
     have hscore_integral (p) (hp : p ∈ data) :
         ∫ s, Fpair s * p.2.1 (wproj s) ∂p.2.2 =
           ∫ s, Fkernel s * p.2.1 (wproj s) ∂p.2.2 := by
       letI : IsProbabilityMeasure p.2.2 := hdprob p hp
       exact hci_integral p.2.2 (by simpa only [pairMap] using hdata p hp) p.2.1
-        (hdmeas p hp) (hdbdd p hp)
+        (hdscore p hp)
     have hsum :
         (data.map fun p =>
           p.1 * ∫ s, Fpair s * p.2.1 (wproj s) ∂p.2.2).sum =
@@ -485,12 +636,46 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
       apply List.map_congr_left
       intro p hp
       rw [hscore_integral p hp]
+    have hFpair_int (Q : Measure (Unobs Ys Ts Z X)) [IsFiniteMeasure Q] :
+        Integrable Fpair Q := by
+      obtain ⟨D, hD⟩ := hFpair_bdd
+      have hbound : ∀ᵐ s ∂Q, ‖Fpair s‖ ≤ D := by
+        filter_upwards [] with s
+        simpa only [Real.norm_eq_abs] using hD s
+      simpa only [mul_one] using
+        (integrable_const (μ := Q) (1 : ℝ)).bdd_mul
+          hFpair_meas.aestronglyMeasurable hbound
+    have hFkernel_int (Q : Measure (Unobs Ys Ts Z X)) [IsFiniteMeasure Q] :
+        Integrable Fkernel Q := by
+      obtain ⟨D, hD⟩ := hFkernel_bdd
+      have hbound : ∀ᵐ s ∂Q, ‖Fkernel s‖ ≤ D := by
+        filter_upwards [] with s
+        simpa only [Real.norm_eq_abs] using hD s
+      simpa only [mul_one] using
+        (integrable_const (μ := Q) (1 : ℝ)).bdd_mul
+          hFkernel_meas.aestronglyMeasurable hbound
+    have hFpair_score (p) (hp : p ∈ data) :
+        Integrable (fun s => Fpair s * p.2.1 (wproj s)) p.2.2 := by
+      have hsint := (hdscore p hp).comp_measurable measurable_wproj
+      obtain ⟨D, hD⟩ := hFpair_bdd
+      have hbound : ∀ᵐ s ∂p.2.2, ‖Fpair s‖ ≤ D := by
+        filter_upwards [] with s
+        simpa only [Real.norm_eq_abs] using hD s
+      exact hsint.bdd_mul hFpair_meas.aestronglyMeasurable hbound
+    have hFkernel_score (p) (hp : p ∈ data) :
+        Integrable (fun s => Fkernel s * p.2.1 (wproj s)) p.2.2 := by
+      have hsint := (hdscore p hp).comp_measurable measurable_wproj
+      obtain ⟨D, hD⟩ := hFkernel_bdd
+      have hbound : ∀ᵐ s ∂p.2.2, ‖Fkernel s‖ ≤ D := by
+        filter_upwards [] with s
+        simpa only [Real.norm_eq_abs] using hD s
+      exact hsint.bdd_mul hFkernel_meas.aestronglyMeasurable hbound
     have hFpair_bridge :=
-      integral_perturbedMeasure hQaac hdac hdprob hdmeas hdbdd hnonneg
-        Fpair hFpair_meas hFpair_bdd
+      integral_perturbedMeasure hQaac hdac hdprob hdint hnonneg
+        Fpair (hFpair_int Qa) hFpair_score
     have hFkernel_bridge :=
-      integral_perturbedMeasure hQaac hdac hdprob hdmeas hdbdd hnonneg
-        Fkernel hFkernel_meas hFkernel_bdd
+      integral_perturbedMeasure hQaac hdac hdprob hdint hnonneg
+        Fkernel (hFkernel_int Qa) hFkernel_score
     have hintegral : ∫ s, Fpair s ∂Qpert = ∫ s, Fkernel s ∂Qpert := by
       rw [hFpair_bridge, hFkernel_bridge, hQa_integral, hsum]
     have hleft : (Qpert.map pairMap).real (B ×ˢ C) = ∫ s, Fpair s ∂Qpert := by
@@ -527,7 +712,7 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
           by_cases hw : q.1 ∈ B <;> by_cases hz : q.2 ∈ C <;> simp [hw, hz]
         _ = ∫ s, Fkernel s * 1 ∂Qpert := by
           simpa only [Fkernel] using integral_compProd_rectangle B hB C hC
-            (fun _ => 1) measurable_const ⟨1, by simp⟩
+            (fun _ => 1) (integrable_const 1)
         _ = _ := by simp
     apply (ENNReal.toReal_eq_toReal_iff' (measure_ne_top _ _) (measure_ne_top _ _)).mp
     simpa only [← Measure.real_def, hleft, hright] using hintegral
@@ -552,67 +737,173 @@ theorem perturbedMeasure_condIndep [SigmaFinite μ]
       funext i
       exact ih i
 
-/-- **Lemma A.3** (p. 1126).
+omit [StandardBorelSpace Z] [Nonempty Z] in
+/-- **Lemma A.3** (p. 1126), with the base law constructed from the data.
 
-Given a finite admissible collection whose conditional charge vanishes as in (76), and a base
-measure whose density can absorb bounded perturbations (Assumption 4.1(ii)), the perturbed
-measure lies in `Θ₀` and shifts `λ` by `η` times the charge at `ℓ`. -/
-theorem exists_perturbation_mem_theta0 [SigmaFinite μ] [IsProbabilityMeasure P]
+Assumption 4.1(ii) supplies one interior density.  The proof mixes its law recursively
+with every `Q_j`, so the resulting `Qᵃ` both retains an interior Banach-space density and
+contains a positive component of every law supporting a score.  Marginal `L∞` bounds then
+give positivity for small `η`; interiority gives membership of the perturbed density in
+`𝒬`.  No fixed base law, global pointwise score bound, or separate absorption axiom is
+assumed. -/
+theorem exists_perturbation_mem_theta0
+    {QSpace : Type*} [NormedAddCommGroup QSpace] [NormedSpace ℝ QSpace]
+    [CompleteSpace QSpace]
+    [SigmaFinite μ] [IsProbabilityMeasure P]
     (hobs : Measurable obsMap)
-    {Sadm : Measure (Unobs Ys Ts Z X) → (Ys × Ts × X → ℝ) → Prop}
+    (model : BanachDensityModel (QSpace := QSpace) μ Qcal)
+    (hinterior : HasInteriorDensity model P obsMap PZX)
     (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
-    (hdata : ∀ p ∈ data, p.2.2 ∈ Theta0 μ P obsMap PZX Qcal ∧ Sadm p.2.2 p.2.1)
-    (hmeas : ∀ p ∈ data, Measurable p.2.1)
-    (hbdd : ∀ p ∈ data, ∃ C, ∀ w, |p.2.1 w| ≤ C)
-    (hvanish : ChargeVanishes P obsMap data)
-    {Qa : Measure (Unobs Ys Ts Z X)} (hQa : Qa ∈ Theta0 μ P obsMap PZX Qcal)
-    (habs : AbsorbsPerturbation μ Qcal Qa (perturbationDensity μ data))
-    (ell : Ys × Ts × X → ℝ) (hellmeas : Measurable ell) (hell : ∃ C, ∀ w, |ell w| ≤ C) :
-    ∃ Qpert ∈ Theta0 μ P obsMap PZX Qcal, ∃ η : ℝ, 0 < η ∧
-      lam ell Qpert = lam ell Qa
-        + η * (data.map fun p => p.1 * ∫ s, ell (wproj s) * p.2.1 (wproj s) ∂p.2.2).sum := by
-  letI : IsProbabilityMeasure Qa := hQa.isProb
-  have hdac : ∀ p ∈ data, p.2.2 ≪ μ := fun p hp => (hdata p hp).1.ac
+    (hdata : ∀ p ∈ data,
+      p.2.2 ∈ Theta0 μ P obsMap PZX Qcal ∧
+        AdmissibleScore model p.2.2 p.2.1)
+    (hvanish : ChargeVanishes P obsMap data) :
+    ∃ Qa ∈ Theta0 μ P obsMap PZX Qcal, ∃ η : ℝ, 0 < η ∧
+      (∀ᵐ x ∂μ,
+        0 ≤ densityOf μ Qa x + η * perturbationDensity μ data x) ∧
+      perturbedMeasure μ Qa data η ∈ Theta0 μ P obsMap PZX Qcal := by
+  obtain ⟨Qi, hQi, qi, hqi, hdi⟩ := hinterior
+  obtain ⟨Qa, qa, hQa, hqa, hdqa, δ, hδ, hpositive⟩ :=
+    exists_supporting_measure hobs model hQi hqi hdi data hdata
+  obtain ⟨qh, hqh⟩ :=
+    exists_perturbation_rep model data (fun p hp => (hdata p hp).2)
+  have hnhds : model.admissible ∈ 𝓝 qa :=
+    mem_interior_iff_mem_nhds.mp hqa
+  obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp hnhds
+  let η : ℝ := min (δ / 2) (ε / (2 * (‖qh‖ + 1)))
+  have hη : 0 < η := by
+    dsimp only [η]
+    exact lt_min (by positivity) (by positivity)
+  have hηδ : |η| < δ := by
+    rw [abs_of_pos hη]
+    have hle : η ≤ δ / 2 := min_le_left _ _
+    linarith
+  have hηnorm : η * ‖qh‖ < ε := by
+    have hle : η ≤ ε / (2 * (‖qh‖ + 1)) := min_le_right _ _
+    calc
+      η * ‖qh‖ ≤ (ε / (2 * (‖qh‖ + 1))) * ‖qh‖ :=
+        mul_le_mul_of_nonneg_right hle (norm_nonneg _)
+      _ ≤ (ε / (2 * (‖qh‖ + 1))) * (‖qh‖ + 1) := by
+        apply mul_le_mul_of_nonneg_left
+        · linarith
+        · positivity
+      _ = ε / 2 := by field_simp
+      _ < ε := by linarith
+  have hqpert : qa + η • qh ∈ model.admissible := by
+    apply hball
+    rw [Metric.mem_ball, dist_eq_norm]
+    simpa only [add_sub_cancel_left, norm_smul, Real.norm_eq_abs, abs_of_pos hη]
+      using hηnorm
+  have hrawmem :
+      (fun x => densityOf μ Qa x + η * perturbationDensity μ data x) ∈ Qcal := by
+    refine (model.realizes _).2 ⟨qa + η • qh, hqpert, ?_⟩
+    have hsmul := Lp.coeFn_smul η (model.toL1 qh)
+    have hadd := Lp.coeFn_add (model.toL1 qa) (η • model.toL1 qh)
+    filter_upwards [hdqa, hqh, hsmul, hadd] with x hdqax hqhx hsx hax
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul] at hsx hax ⊢
+    rw [map_add, map_smul, hax, hsx, ← hdqax, ← hqhx]
+  have hnonneg := hpositive η hηδ
+  have hdac : ∀ p ∈ data, p.2.2 ≪ μ :=
+    fun p hp => (hdata p hp).1.ac
   have hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2 :=
     fun p hp => (hdata p hp).1.isProb
-  have hdci : ∀ p ∈ data, p.2.2.map (fun s => (wproj s, zproj s)) =
+  have hdint : ∀ p ∈ data,
+      Integrable (fun x => p.2.1 (wproj x) * densityOf μ p.2.2 x) μ := by
+    intro p hp
+    letI : IsProbabilityMeasure p.2.2 := (hdata p hp).1.isProb
+    exact (hdata p hp).2.integrable_mul_density (hdata p hp).1.ac
+  have hdscore : ∀ p ∈ data,
+      Integrable p.2.1
+        (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) := by
+    intro p hp
+    letI : IsProbabilityMeasure p.2.2 := (hdata p hp).1.isProb
+    exact (hdata p hp).2.integrable_marginal
+  have hdci : ∀ p ∈ data, p.2.2.map (fun x => (wproj x, zproj x)) =
       (p.2.2.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX :=
     fun p hp => (hdata p hp).1.condIndep
-  obtain ⟨η, hη, hmem, hnonneg⟩ := habs
+  letI : IsProbabilityMeasure Qa := hQa.isProb
   let Qpert := perturbedMeasure μ Qa data η
   have hQpert_prob : IsProbabilityMeasure Qpert :=
-    perturbedMeasure_isProbability hQa.ac hdac hdprob hmeas hbdd hvanish hnonneg
+    perturbedMeasure_isProbability hQa.ac hdac hdprob hdint hdscore hvanish hnonneg
   have hQpert_induces : Qpert.map obsMap = P :=
-    perturbedMeasure_induces hobs hQa.ac hQa.induces hdac hdprob hmeas hbdd hvanish hnonneg
-  have hQpert_ci : Qpert.map (fun s => (wproj s, zproj s)) =
+    perturbedMeasure_induces hobs hQa.ac hQa.induces hdac hdprob hdint hdscore
+      hvanish hnonneg
+  have hQpert_ci : Qpert.map (fun x => (wproj x, zproj x)) =
       (Qpert.map (wproj : Unobs Ys Ts Z X → Ys × Ts × X)) ⊗ₘ liftKernel PZX :=
-    perturbedMeasure_condIndep hQa.ac hQa.condIndep hdac hdprob hmeas hbdd hdci hnonneg
-  have hdensity_meas : Measurable fun s =>
-      ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s) :=
-    ((Measure.measurable_rnDeriv Qa μ).ennreal_toReal.add
-      (measurable_const.mul (measurable_perturbationDensity data hmeas))).ennreal_ofReal
-  have hQpert_density : ∃ q ∈ Qcal, densityOf μ Qpert =ᵐ[μ] q := by
-    refine ⟨fun s => densityOf μ Qa s + η * perturbationDensity μ data s, hmem, ?_⟩
-    have hrn : Qpert.rnDeriv μ =ᵐ[μ] fun s =>
-        ENNReal.ofReal (densityOf μ Qa s + η * perturbationDensity μ data s) := by
+    perturbedMeasure_condIndep hQa.ac hQa.condIndep hdac hdprob hdint hdscore hdci hnonneg
+  have hpert_int := integrable_perturbationDensity (μ := μ) data hdint
+  have hdensity_meas : AEMeasurable (fun x =>
+      ENNReal.ofReal (densityOf μ Qa x + η * perturbationDensity μ data x)) μ :=
+    ((Measure.measurable_rnDeriv Qa μ).ennreal_toReal.aemeasurable.add
+      (hpert_int.aestronglyMeasurable.aemeasurable.const_mul η)).ennreal_ofReal
+  have hQpert_density :
+      ∃ q ∈ Qcal, densityOf μ Qpert =ᵐ[μ] q := by
+    refine ⟨fun x => densityOf μ Qa x + η * perturbationDensity μ data x,
+      hrawmem, ?_⟩
+    have hrn : Qpert.rnDeriv μ =ᵐ[μ] fun x =>
+        ENNReal.ofReal (densityOf μ Qa x + η * perturbationDensity μ data x) := by
       simpa only [Qpert, perturbedMeasure] using
-        Measure.rnDeriv_withDensity μ hdensity_meas
-    filter_upwards [hrn, hnonneg] with s hs hnn
-    change (Qpert.rnDeriv μ s).toReal =
-      densityOf μ Qa s + η * perturbationDensity μ data s
-    rw [hs, ENNReal.toReal_ofReal hnn]
-  have hQpert_mem : Qpert ∈ Theta0 μ P obsMap PZX Qcal :=
+        Measure.rnDeriv_withDensity₀ μ hdensity_meas
+    filter_upwards [hrn, hnonneg] with x hx hnn
+    change (Qpert.rnDeriv μ x).toReal =
+      densityOf μ Qa x + η * perturbationDensity μ data x
+    rw [hx, ENNReal.toReal_ofReal hnn]
+  have hQpert : Qpert ∈ Theta0 μ P obsMap PZX Qcal :=
     { isProb := hQpert_prob
       induces := hQpert_induces
       condIndep := hQpert_ci
       ac := perturbedMeasure_ac Qa data η
       density := hQpert_density }
-  refine ⟨Qpert, hQpert_mem, η, hη, ?_⟩
-  simpa only [Qpert, lam] using
-    integral_perturbedMeasure hQa.ac hdac hdprob hmeas hbdd hnonneg
-      (fun s => ell (wproj s)) (hellmeas.comp measurable_wproj) ⟨hell.choose, by
-        intro s
-        exact hell.choose_spec (wproj s)⟩
+  exact ⟨Qa, hQa, η, hη, hnonneg, hQpert⟩
+
+omit [StandardBorelSpace Z] [Nonempty Z] in
+/-- Lemma A.3 with the resulting shift of a common-`L¹` target functional.
+
+The integrability premise is Assumption 4.1(i).  Products with scores are integrable
+because admissible scores are marginally `L∞`; no boundedness assumption is imposed on
+`ell`. -/
+theorem exists_perturbation_mem_theta0_with_lam
+    {QSpace : Type*} [NormedAddCommGroup QSpace] [NormedSpace ℝ QSpace]
+    [CompleteSpace QSpace]
+    [SigmaFinite μ] [IsProbabilityMeasure P]
+    (hobs : Measurable obsMap)
+    (model : BanachDensityModel (QSpace := QSpace) μ Qcal)
+    (hinterior : HasInteriorDensity model P obsMap PZX)
+    (data : List (ℝ × (Ys × Ts × X → ℝ) × Measure (Unobs Ys Ts Z X)))
+    (hdata : ∀ p ∈ data,
+      p.2.2 ∈ Theta0 μ P obsMap PZX Qcal ∧
+        AdmissibleScore model p.2.2 p.2.1)
+    (hvanish : ChargeVanishes P obsMap data)
+    (ell : Ys × Ts × X → ℝ)
+    (hell : ∀ Q ∈ Theta0 μ P obsMap PZX Qcal,
+      Integrable (fun x => ell (wproj x)) Q) :
+    ∃ Qa ∈ Theta0 μ P obsMap PZX Qcal,
+      ∃ Qpert ∈ Theta0 μ P obsMap PZX Qcal, ∃ η : ℝ, 0 < η ∧
+        Qpert = perturbedMeasure μ Qa data η ∧
+        lam ell Qpert = lam ell Qa +
+          η * (data.map fun p =>
+            p.1 * ∫ x, ell (wproj x) * p.2.1 (wproj x) ∂p.2.2).sum := by
+  obtain ⟨Qa, hQa, η, hη, hnonneg, hQpert⟩ :=
+    exists_perturbation_mem_theta0 hobs model hinterior data hdata hvanish
+  have hdac : ∀ p ∈ data, p.2.2 ≪ μ :=
+    fun p hp => (hdata p hp).1.ac
+  have hdprob : ∀ p ∈ data, IsProbabilityMeasure p.2.2 :=
+    fun p hp => (hdata p hp).1.isProb
+  have hdint : ∀ p ∈ data,
+      Integrable (fun x => p.2.1 (wproj x) * densityOf μ p.2.2 x) μ := by
+    intro p hp
+    letI : IsProbabilityMeasure p.2.2 := (hdata p hp).1.isProb
+    exact (hdata p hp).2.integrable_mul_density (hdata p hp).1.ac
+  have hdell : ∀ p ∈ data,
+      Integrable (fun x => ell (wproj x) * p.2.1 (wproj x)) p.2.2 := by
+    intro p hp
+    letI : IsProbabilityMeasure p.2.2 := (hdata p hp).1.isProb
+    exact (hdata p hp).2.integrable_mul (hell p.2.2 (hdata p hp).1)
+  letI : IsProbabilityMeasure Qa := hQa.isProb
+  refine ⟨Qa, hQa, perturbedMeasure μ Qa data η, hQpert, η, hη, rfl, ?_⟩
+  simpa only [lam] using
+    integral_perturbedMeasure hQa.ac hdac hdprob hdint hnonneg
+      (fun x => ell (wproj x)) (hell Qa hQa) hdell
 
 end Perturbation
 
