@@ -1,3 +1,4 @@
 import applications.Angrist1998
 import applications.MultipleTreatments
 
+import applications.NavjeevanPintoSantos2026
