@@ -12,7 +12,7 @@ maxSynthPendingDepth = 3
 [[require]]
 name = "hansenEconometrics"
 git = "https://github.com/mostlyharmfuleconometrics/lean-hansen-econometrics.git"
-rev = "main"
+rev = "db93f81e04f5a2394b88b20a6fb79f7db8817934"
 
 [[lean_lib]]
 name = "applications"

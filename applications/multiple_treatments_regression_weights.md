@@ -35,26 +35,127 @@ treatment-specific overlap-weighted average rather than the unweighted ATE.
 Consequently, the ordering of regression-adjusted treatment coefficients can
 differ from the ordering of ATEs.
 
-The algebra below is written in the finite-cell language used in
-`applications/Angrist1998.lean`: cells $x$ have mass $m_x$, treatment
-probabilities are cell-specific, and conditional mean effects can vary by cell.
+The finite-cell algebra remains in [MultipleTreatments.lean](MultipleTreatments.lean),
+which reuses [Angrist1998.lean](Angrist1998.lean). The probability layer in
+[ContaminationBias.lean](ContaminationBias.lean) now derives the published
+Proposition 1 from an actual population least-squares problem. Its
+[finite-cell bridges](ContaminationBias/FiniteCells.lean) recover the existing
+matrix formulas, and its [examples](ContaminationBias/Examples.lean) discharge
+the causal and rank assumptions in explicit probability models.
 
-The Lean file is `applications/MultipleTreatments.lean`. It deliberately keeps
-`applications/Angrist1998.lean` self-contained: the multiple-treatment file
-imports Angrist for the binary primitives, then builds the Goldsmith-Pinkham,
-Hull, and Kolesar simultaneous-regression result and the Lal one-at-a-time
-result on top of those primitives.
+## 1. General Population Regression and Proposition 1
 
-The formalization is finite-sample algebra. It does not prove a sampling limit,
-an asymptotic approximation, or a causal identification theorem from primitive
-random variables. Instead, it proves the exact algebra obtained after imposing
-saturated cells, cell masses, cell propensities, conditional mean potential
-outcomes, and an invertible residual treatment covariance matrix. Positivity
-and probability-normalization assumptions are not needed for the matrix
-identities themselves; they are needed only when interpreting the resulting
-weights as convex averages or probability weights.
+Let $D$ take one baseline value and finitely many active treatment values,
+$T_j=1\{D=j\}$, and let $W$ denote observed covariates. Each potential outcome
+$Y(a)$ is square integrable, and the observed outcome is $Y=Y(D)$.
+Let $G$ be a linear subspace of square-integrable, $W$-measurable controls
+that admits orthogonal projection. A closed subspace suffices; finite-dimensional
+controls and saturated covariate controls are included. Define
 
-## 1. Baseline: One Binary Treatment
+$$
+R=T-\operatorname{Proj}_G T, \qquad \Gamma=E[RR'].
+$$
+
+Assume only that the aggregate matrix $\Gamma$ is nonsingular. The coefficient
+$\beta$ is the treatment component of the minimizer of
+
+$$
+\min_{b,\,g\in G} E[(Y-T'b-g)^2].
+$$
+
+The upstream population FWL theorem proves existence of this fit, uniqueness of
+its treatment coefficient, and $\beta=\Gamma^{-1}E[RY]$. These are conclusions
+about the squared-error criterion, not causal model assumptions.
+
+For the causal interpretation, impose conditional mean independence for every arm:
+
+$$
+E[Y(a)\mid D,W]=E[Y(a)\mid W].
+$$
+
+In addition, impose either of the published specification alternatives:
+all propensities $p_j=E[T_j\mid W]$ belong to $G$, or the baseline mean
+$\mu_0=E[Y(0)\mid W]$ belongs to $G$. The Lean condition
+`CorrectSpecification` retains this disjunction. Neither full conditional
+independence nor both specification alternatives are required.
+
+Write $\tau_j=E[Y(j)\mid W]-E[Y(0)\mid W]$.
+Let $V_j$ be the residual from projecting $T_j$ on $G$ and the other treatment
+indicators. The auxiliary fit is proved to exist, its residual variance is
+positive, and its FWL ratio is
+
+$$
+\beta_j=\frac{E[V_jY]}{E[V_j^2]}.
+$$
+
+Proposition 1 uses conditional weights
+
+$$
+\lambda_{j\ell}(W)=\frac{E[V_jT_\ell\mid W]}{E[V_j^2]}.
+$$
+
+In Lean, weights are covariate-measurable random variables up to almost-sure
+equality. This avoids assuming a chosen conditional-expectation surface exists
+on an arbitrary covariate space. Finite-cell results accept versions pulled back
+along $W$.
+
+The formalized conclusions are
+
+$$
+\beta_j=E[\lambda_{jj}\tau_j]
+ +\sum_{\ell\ne j}E[\lambda_{j\ell}\tau_\ell],
+\qquad
+E[\lambda_{j\ell}]=1\{j=\ell\}.
+$$
+
+For an additive auxiliary fit $g_j(W)+\sum_{i\ne j}b_{ji}T_i$, with
+$b_{jj}=0$, both displayed fitted-value formulas follow:
+
+$$
+\lambda_{jj}=\frac{(1-g_j(W))p_j(W)}{E[V_j^2]},
+\qquad
+\lambda_{j\ell}=\frac{-(g_j(W)+b_{j\ell})p_\ell(W)}{E[V_j^2]}
+\quad(\ell\ne j).
+$$
+
+The evaluations at hypothetical treatment patterns refer to this additive fitted
+function. They do not condition on treatment events that might have zero probability.
+
+Under the propensity specification alternative, additionally
+
+$$
+\Lambda(W)=\Gamma^{-1}[\operatorname{diag}(p(W))-p(W)p(W)'],
+\qquad \lambda_{jj}(W)\ge0 \quad\text{almost surely}.
+$$
+
+The sign proof uses nonpositive off-diagonal entries and nonnegative row sums
+of $\Gamma$, together with proved entrywise inverse bounds. Positive definiteness
+of the inverse alone would not give the needed entrywise inequalities.
+Own-weight nonnegativity is asserted only under propensity specification.
+The decomposition and normalization also hold under baseline-mean specification.
+
+No finite-covariate assumption, uniform overlap, or invertibility of every
+conditional covariance matrix appears in this general result. Probability-zero
+and probability-one boundaries are permitted when aggregate rank remains full.
+
+### From Conditional Weights to the Existing Cell Weights
+
+For saturated finite covariate cells, $m_x=\Pr(W=x)$ and
+$\Sigma_x=\operatorname{diag}(p_x)-p_xp_x'$. The population bridge proves
+$\Gamma=\sum_xm_x\Sigma_x$ and identifies the actual coefficient with
+the existing `simultaneousCoefficient` definition.
+The existing `simultaneousWeight` includes cell mass:
+
+$$
+w_{j\ell}(x)=m_x\lambda_{j\ell}(x).
+$$
+
+The finite-cell sections below use $w$, while the published conditional weight
+uses $\lambda$. No bridge divides by cell mass. With one active arm,
+`populationCoefficient_eq_Angrist` recovers the existing Angrist coefficient and
+proves its overlap denominator positive.
+
+## 2. Baseline: One Binary Treatment
 
 Let $D \in \{0,1\}$, let $X$ be a finite cell, and write
 
@@ -86,7 +187,7 @@ This is the Angrist overlap-weight result. It is convex because
 $m_x p_x(1-p_x) \ge 0$, and it puts no weight on cells with no within-cell
 treatment variation.
 
-## 2. Simultaneous Multiple-Treatment Regression
+## 3. Simultaneous Multiple-Treatment Regression
 
 Goldsmith-Pinkham, Hull, and Kolesar consider regressions with multiple
 treatment indicators included jointly. Let treatment take values
@@ -130,7 +231,8 @@ $$
 \sum_x m_x \Sigma_x \tau_x.
 $$
 
-This is the vector analogue of the Angrist numerator-denominator formula. The
+The population bridge above derives this formula from the causal model. It is
+the vector analogue of the Angrist numerator-denominator formula. The
 difference is that $\Sigma_x$ is no longer a scalar variance. It has off-diagonal
 entries
 
@@ -146,13 +248,13 @@ For the $k$-th coefficient,
 $$
 \beta_k
 =
-\sum_{\ell=1}^K \sum_x \lambda_{k\ell}(x)\tau_{\ell x},
+\sum_{\ell=1}^K \sum_x w_{k\ell}(x)\tau_{\ell x},
 $$
 
 where
 
 $$
-\lambda_{k\ell}(x)
+w_{k\ell}(x)
 =
 m_x e_k' \Gamma^{-1} \Sigma_x e_\ell.
 $$
@@ -160,7 +262,7 @@ $$
 Summing the weights over cells gives
 
 $$
-\sum_x \lambda_{k\ell}(x)
+\sum_x w_{k\ell}(x)
 =
 e_k' \Gamma^{-1}\left(\sum_x m_x\Sigma_x\right)e_\ell
 =
@@ -173,8 +275,8 @@ So the own-treatment weights sum to one, while the weights on every other
 treatment's effects sum to zero:
 
 $$
-\sum_x \lambda_{kk}(x)=1, \qquad
-\sum_x \lambda_{k\ell}(x)=0 \quad \text{for } \ell \ne k.
+\sum_x w_{kk}(x)=1, \qquad
+\sum_x w_{k\ell}(x)=0 \quad \text{for } \ell \ne k.
 $$
 
 This is the clean algebraic content of the Goldsmith-Pinkham, Hull, and Kolesar
@@ -184,10 +286,10 @@ plus contamination terms from the other treatment effects:
 $$
 \beta_k
 =
-\underbrace{\sum_x \lambda_{kk}(x)\tau_{kx}}_{\text{own-treatment component}}
+\underbrace{\sum_x w_{kk}(x)\tau_{kx}}_{\text{own-treatment component}}
 +
 \underbrace{\sum_{\ell \ne k}\sum_x
-\lambda_{k\ell}(x)\tau_{\ell x}}_{\text{contamination components}}.
+w_{k\ell}(x)\tau_{\ell x}}_{\text{contamination components}}.
 $$
 
 The contamination weights integrate to zero, not one. Therefore they cannot be
@@ -205,7 +307,7 @@ matrix propagates those relationships across all coefficients.
 
 ### Formalized Finite-Cell Statement
 
-The finite-cell theorem to formalize is a matrix identity. Assume:
+The existing finite-cell theorem is a matrix identity. Assume:
 
 - a finite cell type $C$ with masses $m_c$;
 - a finite treatment type with $K$ active arms and one omitted control arm;
@@ -252,7 +354,7 @@ The Lean implementation is in `applications/MultipleTreatments.lean`:
 - `cellTreatmentCovariance` defines $\Sigma_c$.
 - `residualTreatmentCovariance` defines $\Gamma$.
 - `simultaneousCoefficient` defines $\beta$.
-- `simultaneousWeight` defines the cell-arm weights $\lambda_{k\ell}(c)$.
+- `simultaneousWeight` defines the cell-arm weights $w_{k\ell}(c)$.
 - `simultaneousCoefficient_eq_sum_weights` proves the coefficient expansion.
 - `simultaneousWeight_sum_cell`, `simultaneousWeight_sum_cell_self`, and
   `simultaneousWeight_sum_cell_ne` prove the one-or-zero normalization.
@@ -357,7 +459,7 @@ noncomputable def simultaneousWeight
 This is exactly
 
 $$
-\lambda_{j\ell}(x)=m_x(\Gamma^{-1}\Sigma_x)_{j\ell}.
+w_{j\ell}(x)=m_x(\Gamma^{-1}\Sigma_x)_{j\ell}.
 $$
 
 ### Lean Proof Of The Coefficient Expansion
@@ -373,7 +475,7 @@ proves
 $$
 \beta_j
 =
-\sum_\ell\sum_x \lambda_{j\ell}(x)\tau_{\ell x}.
+\sum_\ell\sum_x w_{j\ell}(x)\tau_{\ell x}.
 $$
 
 The proof has three conceptual steps.
@@ -418,7 +520,7 @@ theorem simultaneousWeight_sum_cell
 proves
 
 $$
-\sum_x \lambda_{j\ell}(x)=1\{j=\ell\}.
+\sum_x w_{j\ell}(x)=1\{j=\ell\}.
 $$
 
 The proof again uses one private helper:
@@ -456,7 +558,7 @@ identity matrix gives `if j = l then 1 else 0`. The wrappers
 two econometric cases directly: own weights sum to one, and contamination
 weights sum to zero.
 
-## 3. One-at-a-Time Regression Adjustment
+## 4. One-at-a-Time Regression Adjustment
 
 Lal studies the alternative approach of estimating treatment-arm effects one at
 a time. Instead of putting all treatment indicators into one regression, fix an
@@ -633,7 +735,7 @@ The weights depend on the overlap pattern for treatment $k$ versus control.
 Different treatments can therefore be averaged over different parts of the
 covariate distribution.
 
-## 4. Lal's Ranking-Reversal Point
+## 5. Lal's Ranking-Reversal Point
 
 The ranking issue is easiest to state by normalizing the one-at-a-time weights.
 Let $\gamma_k(X)$ be the normalized overlap weight for treatment $k$, so that
@@ -737,113 +839,93 @@ $$
 (a+c)-(b+d)=(a-b)+(c-d).
 $$
 
-This is the formal version of the Lal ranking-reversal decomposition. The
+This is the finite-sum accounting identity underlying the Lal discussion. The
 substantive content is not that Lean discovers a reversal; it proves that any
 ranking gap in the one-at-a-time regression estimands decomposes exactly into
 an ATE gap plus the difference in the two treatment-specific overlap deviations.
 
-## 5. What Is And Is Not Proved
+## 6. Probability Examples and Scope
 
-The formalized results are exact finite-cell identities:
-
-- Goldsmith-Pinkham, Hull, and Kolesar simultaneous regression: the coefficient vector equals
-  $\Gamma^{-1}\sum_x m_x\Sigma_x\tau_x$; each coordinate expands into own and
-  contamination blocks; the own block weights sum to one and the contamination
-  block weights sum to zero.
-- Lal one-at-a-time regression: each pairwise coefficient is the Angrist
-  overlap-weighted estimand for the corresponding binary comparison.
-- Lal ranking accounting: the difference between two one-at-a-time WATEs equals
-  the ATE difference plus the difference in treatment-specific overlap
-  deviations.
-
-The file does not yet prove:
-
-- nonnegativity of the Goldsmith-Pinkham, Hull, and Kolesar own weights under
-  additional restrictions;
-- any asymptotic convergence statement for sample OLS;
-- primitive causal identification from random variables, sigma-algebras, or
-  conditional independence assumptions;
-- the final rank-reversal inequality as a named theorem.
-
-Those would be natural corollaries or later layers. The core algebra is now in
-place, and it is deliberately stated at a level where both papers can reuse it.
-
-## 6. Formalization Status
-
-The natural sequence is now:
-
-1. Finish the existing Angrist finite-cell theorem for one binary treatment.
-   This is in `applications/Angrist1998.lean` as
-   `cellRegressionCoefficient_eq_overlapWeightedTreatmentEffect`.
-
-2. Prove the Goldsmith-Pinkham, Hull, and Kolesar matrix decomposition. This is
-   in `applications/MultipleTreatments.lean` as
-   `simultaneousCoefficient_eq_sum_weights`:
-
-   $$
-   \beta_k
-   =
-   \sum_{\ell=1}^K\sum_c
-   m_c e_k'\Gamma^{-1}\Sigma_c e_\ell \tau_{\ell c}.
-   $$
-
-   The key normalization is
-
-   $$
-   \sum_c m_c e_k'\Gamma^{-1}\Sigma_c e_\ell = 1\{k=\ell\}.
-   $$
-
-   The normalization theorem `simultaneousWeight_sum_cell` separates
-   own-treatment weights from contamination weights.
-
-3. Prove the one-at-a-time pairwise overlap result for each arm $k$. This is in
-   `applications/MultipleTreatments.lean` as
-   `Lal.oneAtATimeCoefficient_eq_overlapEffect`:
-
-   $$
-   \beta_k^{\mathrm{one}}
-   =
-   \frac{\sum_x m_x^{(k)}q_{kx}(1-q_{kx})\tau_{kx}}
-        {\sum_x m_x^{(k)}q_{kx}(1-q_{kx})}.
-   $$
-
-   This is a thin reuse of the Angrist theorem after instantiating the binary
-   treatment as $Q_k=1\{D=k\}$ inside the $k$-versus-control comparison sample.
-
-4. Prove the ranking identity. This is in
-   `applications/MultipleTreatments.lean` as
-   `Lal.weightedRankingGap_eq_ateGap_add_covarianceGap`:
-
-   $$
-   \mathrm{WATE}_j-\mathrm{WATE}_k
-   =
-   \mathrm{ATE}_j-\mathrm{ATE}_k
-   +
-   \operatorname{Cov}(\gamma_j,\tau_j)
-   -
-   \operatorname{Cov}(\gamma_k,\tau_k).
-   $$
-
-   The rank-reversal condition is still a direct inequality rearrangement from
-   this identity.
-
-The conceptual progression is therefore:
+The sixteen-point model in `Examples.lean` has cell masses $1/2$, active
+propensities $(1/4,1/4)$ and $(1/2,1/4)$, and effects $\tau_1=0$ and
+$\tau_2=(0,1)$. Its residual covariance is
 
 $$
-\text{Angrist}
-\rightarrow
-\text{simultaneous multiple treatments with contamination}
-\rightarrow
-\text{one-at-a-time overlap WATEs}
-\rightarrow
-\text{ranking reversals from treatment-specific weights}.
+\Gamma=\begin{pmatrix}7/32&-3/32\\-3/32&3/16\end{pmatrix},
 $$
+
+and Lean proves that the first treatment's actual population regression
+coefficient is $-1/11$. Thus zero causal effect does not force a zero coefficient.
+The conditional moments, causal assumptions, and nonsingularity are all proved.
+
+A boundary design assigns nobody to active treatment in the first cell, while
+its aggregate residual covariance remains invertible. A separate model includes
+only an intercept and uses assignment itself as the observed covariate. Its
+baseline potential-outcome mean is zero, but its propensity indicators are not
+intercepts. Lean proves that only the baseline-mean specification branch holds
+and instantiates the general causal decomposition through that branch.
+The general constant-effect lemma also proves cancellation of contamination
+from a constant effect of any other arm.
+
+The completed scope is the published Proposition 1 for mutually exclusive
+finite treatment arms, with the square-integrability and projection-existence
+conditions stated above. The existing Angrist and Lal finite-cell APIs remain
+compatible. Sampling limits, asymptotic inference, the paper's efficiency results,
+non-mutually-exclusive treatments, and a named Lal ranking-reversal inequality
+remain outside this change. No theorem for those claims is implied by the
+finite-sum identities.
+
+## 7. Canonical Result Crosswalk
+
+This note is the applications repository's canonical crosswalk; the repository
+has no Hansen chapter inventories. Names below are in
+`HansenEconometrics.Applications.ContaminationBias` unless prefixed otherwise.
+Links point to modules so that line shifts do not invalidate them.
+
+| Published conclusion or bridge | Lean result |
+|---|---|
+| Expected-square-error regression in equation (8) | [regressionCoefficient_minimizes](ContaminationBias.lean) |
+| Unique treatment coefficient of a minimizing fit | Upstream `PopulationFWL.coefficient_unique` |
+| Conditional observed-outcome mean from Assumption 1 | [observedOutcome_conditionalMean](ContaminationBias.lean) |
+| Baseline contribution vanishes under either clause of Assumption 2 | [baseline_moment_zero](ContaminationBias.lean) |
+| Proposition 1 decomposition, equation (15) | [coefficient_eq_own_add_contamination](ContaminationBias.lean) |
+| Own weight has expectation one; every other-arm weight has expectation zero | [weight_mean](ContaminationBias.lean) |
+| Weight equals the auxiliary residual ratio | [weight_eq_auxiliaryResidual](ContaminationBias.lean) |
+| Both displayed fitted-value weight expressions | [weights_eq_fittedValues](ContaminationBias.lean) |
+| Own weight is nonnegative under propensity specification | [weight_self_nonneg](ContaminationBias.lean) |
+| Propensity-case conditional covariance weight formula | [weight_eq_inverse_covariance](ContaminationBias.lean) |
+| Constant other-arm effects give zero contamination | [constant_contamination_zero](ContaminationBias.lean) |
+| Saturated finite-cell residual covariance | [saturated_residual_gram_eq](ContaminationBias/FiniteCells.lean) |
+| Actual coefficient equals existing finite-cell formula | [populationCoefficient_eq_simultaneousCoefficient](ContaminationBias/FiniteCells.lean) |
+| Existing cell weight equals cell mass times conditional weight | [simultaneousWeight_eq_mass_mul_weight](ContaminationBias/FiniteCells.lean) |
+| One-arm regression and positive overlap denominator | [populationCoefficient_eq_Angrist](ContaminationBias/FiniteCells.lean) |
+| Nonzero contamination in an actual probability model | [Examples.nonzero_contamination](ContaminationBias/Examples.lean) |
+| Zero-propensity boundary with aggregate full rank | [Examples.boundary_own_weight_nonnegative](ContaminationBias/Examples.lean) |
+| Baseline-only specification and instantiated decomposition | [Examples.baseline_only_specification, Examples.baseline_only_decomposition](ContaminationBias/Examples.lean) |
+| Sample OLS convergence and inference | |
+| Efficiency conclusions | |
+| Named Lal rank-reversal inequality | |
+
+### Lean-only Infrastructure
+
+`PopulationFWL` belongs upstream: it uses Mathlib's orthogonal projection and
+Gram matrix machinery and the existing Hansen population normal equations.
+Its dual regressor is an internal mathematical representation of the same
+coefficient; `weight_eq_auxiliaryResidual` identifies that representation with
+the paper's weights. `auxiliaryResidual_has_fit` supplies the additive fit used
+in the displayed weight expressions. The upstream finite-fiber-integral lemma
+identifies conditional expectations in the examples without dividing by
+zero-probability cells. The inverse sign and diagonal-bound lemmas are generic
+matrix results in `LinearAlgebraUtils`.
 
 ## References
 
 - Angrist (1998), "Estimating the Labor Market Impact of Voluntary Military
   Service Using Social Security Data on Military Applicants."
-- Goldsmith-Pinkham, Hull, and Kolesar, "Contamination Bias in Linear
-  Regressions." Local reference: `refs/2106.05024v5.pdf`.
+- Goldsmith-Pinkham, Hull, and Kolesar (2024), "Contamination Bias in Linear
+  Regressions," American Economic Review 114(12), 4015-4051.
+  [Published article](https://doi.org/10.1257/aer.20221116),
+  [published PDF](https://par.nsf.gov/servlets/purl/10574892).
+  Proposition 1 is on pages 4026-4027; the published version governs this crosswalk.
 - Lal, "Does Regression Produce Representative Causal Rankings?" Local
   reference: `refs/regrank.pdf`.

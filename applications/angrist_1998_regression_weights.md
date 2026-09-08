@@ -20,6 +20,15 @@ Source: `refs/angrist1988.pdf`, Joshua D. Angrist, "Estimating the Labor Market 
 Voluntary Military Service Using Social Security Data on Military Applicants," Econometrica,
 1998. The local filename says `1988`, but the paper is the 1998 Econometrica article.
 
+The probability bridge in [ContaminationBias/FiniteCells.lean](ContaminationBias/FiniteCells.lean),
+`populationCoefficient_eq_Angrist`, now identifies the one-active-arm saturated
+population least-squares coefficient with `cellRegressionCoefficient` under
+conditional mean independence and aggregate full rank. It also derives positivity
+of the overlap denominator. The original finite-cell algebra below remains valid
+as a totalized ratio; the new bridge supplies its causal regression interpretation.
+See the [multiple-treatment note](multiple_treatments_regression_weights.md) for
+the general assumptions, published-result crosswalk, and scope.
+
 ## Sections 2.1 and 2.2
 
 Section 2.1 sets up potential outcomes $Y_0$ and $Y_1$, treatment $D$, and covariates $X$.
@@ -399,6 +408,7 @@ The module also records that overlap weights are nonnegative under $m_x\ge0$ and
 $0\le p_x\le1$, and that cells with $p_x=0$ or $p_x=1$ receive zero weight. That matches
 Angrist's point that regression drops cells with no within-cell treatment variation.
 
-The next natural applications are `refs/regrank.pdf`, which studies regression-induced
-ranking reversals, and `refs/2106.05024v5.pdf`, Goldsmith-Pinkham, Hull, and Kolesar's
-"Contamination Bias in Linear Regressions."
+The [multiple-treatment note](multiple_treatments_regression_weights.md) extends this
+application to Goldsmith-Pinkham, Hull, and Kolesar’s published contamination-bias
+result, including the connection to an actual population regression. Regression-induced
+ranking reversals from `refs/regrank.pdf` remain a separate extension.
