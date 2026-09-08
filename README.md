@@ -15,6 +15,13 @@ walkthrough documents.
   detailed walkthrough of the Angrist 1998 regression-weights calculation.
 - [`applications/MultipleTreatments.lean`](applications/MultipleTreatments.lean): multiple-treatment
   regression-weight identities for simultaneous and one-at-a-time regression adjustment.
+- [`applications/ContaminationBias.lean`](applications/ContaminationBias.lean): the general causal
+  contamination decomposition for an actual population squared-error minimizer, including both
+  specification alternatives, auxiliary weights, normalization and own-weight nonnegativity.
+- [`applications/ContaminationBias/FiniteCells.lean`](applications/ContaminationBias/FiniteCells.lean):
+  bridges to the existing finite-cell and one-arm Angrist APIs.
+- [`applications/ContaminationBias/Examples.lean`](applications/ContaminationBias/Examples.lean):
+  probability models with nonzero contamination, boundary probabilities, and baseline-only specification.
 - [`applications/multiple_treatments_regression_weights.md`](applications/multiple_treatments_regression_weights.md):
   detailed walkthrough of the multiple-treatment algebra.
 
@@ -23,10 +30,11 @@ PDF exports of the two notes are committed alongside the Markdown sources.
 ## Build
 
 ```sh
-lake update
 lake build
 ```
 
-The package imports Hansen as a Lake dependency from the `main` branch of
-`mostlyharmfuleconometrics/lean-hansen-econometrics`.
+The package pins an immutable Hansen dependency revision in `lakefile.toml` and
+`lake-manifest.json`. This revision includes the reusable population FWL and matrix
+inverse support used by the contamination application. `lake build` uses that pin;
+update the dependency deliberately when adopting a newer upstream revision.
 
